@@ -1,0 +1,31 @@
+"""Optuna search over configured pipeline parameters."""
+import optuna
+from sklearn.model_selection import cross_val_score
+
+from src.evaluate import splitter
+from src.models import make_pipeline
+
+
+def tune(config, task, x, y):
+    spec = config[task]
+    scoring = config["cv"][f"{task}_scoring"][0]
+
+    def objective(trial):
+        params = {}
+        for key, space in spec["search_space"].items():
+            kind = space["type"]
+            if kind == "int":
+                params[key] = trial.suggest_int(key, space["low"], space["high"], log=space.get("log", False))
+            elif kind == "float":
+                params[key] = trial.suggest_float(key, space["low"], space["high"], log=space.get("log", False))
+            elif kind == "categorical":
+                params[key] = trial.suggest_categorical(key, space["choices"])
+            else:
+                raise ValueError(f"Unknown search space type: {kind}")
+        pipeline = make_pipeline(config, task).set_params(**params)
+        return cross_val_score(pipeline, x, y, cv=splitter(config, task), scoring=scoring,
+                               error_score="raise", n_jobs=1).mean()
+
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=config["seed"]))
+    study.optimize(objective, n_trials=spec["n_trials"])
+    return study.best_params, study.best_value
