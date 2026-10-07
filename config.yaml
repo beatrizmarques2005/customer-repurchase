@@ -1,0 +1,101 @@
+paths:
+  train: data/train.csv
+  test: data/test.csv
+  clientes: data/clientes.csv
+  sample_submission: data/sample_submission.csv
+  classifier: models/classifier.joblib
+  regressor: models/regressor.joblib
+  results: results
+  outputs: outputs
+seed: 42
+columns:
+  id: ID
+  customer: customer_id
+  date: purchase_date
+  classification_target: repeat_purchase_90d
+  regression_target: spend_next_90d
+  purchase_amount: Total a Pagar
+  customer_attributes: [customer_type, commercial_region, island, customer_since_year]
+cleaning:
+  strip_strings: true
+  validity_rules:
+    days_since_previous_purchase: {min: 0, max: 5000}
+    prior_mean_gap_days: {min: 0, max: 5000}
+    prior_std_gap_days: {min: 0, max: 5000}
+    prior_mean_purchase_value: {min: 0, max: 10000000}
+    spend_365d: {min: 0, max: 10000000}
+    customer_since_year: {min: 1900, max: 2030}
+features:
+  numeric:
+    - Total a Pagar
+    - Total Bruto
+    - Total Liquido
+    - Total Imp_
+    - Total Portes
+    - Total Desc_ Global
+    - Total Desc_ Linha
+    - Custo
+    - N_ Detalhes
+    - invoice_count_current_purchase
+    - days_since_previous_purchase
+    - customer_tenure_days
+    - prior_purchase_count
+    - prior_total_spend
+    - prior_mean_purchase_value
+    - prior_std_purchase_value
+    - prior_min_purchase_value
+    - prior_max_purchase_value
+    - prior_mean_gap_days
+    - prior_std_gap_days
+    - purchase_count_30d
+    - spend_30d
+    - purchase_count_90d
+    - spend_90d
+    - purchase_count_180d
+    - spend_180d
+    - purchase_count_365d
+    - spend_365d
+    - customer_since_year
+    - purchase_month
+    - purchase_dayofweek
+  categorical:
+    - payment_type
+    - salesperson
+    - commercial_zone
+    - transport_method
+    - warehouse
+    - document_series
+    - customer_type
+    - commercial_region
+    - island
+  drop: [ID, random_noise, customer_id, purchase_date, repeat_purchase_90d, spend_next_90d]
+preprocessing:
+  numeric_imputer: median
+  categorical_imputer: most_frequent
+  encoder: ordinal  # onehot or ordinal
+  scaler: none  # none, standard or robust
+cv:
+  strategy: time  # time or stratified
+  n_splits: 3
+  scoring:
+    classification: roc_auc
+    regression: neg_root_mean_squared_error
+classification:
+  model: hist_gradient_boosting
+  params: {max_iter: 100, max_leaf_nodes: 15, l2_regularization: 1.0}
+  threshold: 0.5
+  tuning:
+    enabled: false
+    n_trials: 20
+    search_space:
+      model__max_leaf_nodes: {type: int, low: 5, high: 31}
+      model__learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
+regression:
+  model: hist_gradient_boosting
+  params: {max_iter: 100, max_leaf_nodes: 15, l2_regularization: 1.0}
+  tuning:
+    enabled: false
+    n_trials: 20
+    search_space:
+      model__max_leaf_nodes: {type: int, low: 5, high: 31}
+      model__learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
