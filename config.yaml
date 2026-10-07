@@ -1,0 +1,88 @@
+paths:
+  data_dir: data
+  train: train.csv
+  test: test.csv
+  clientes: clientes.csv
+  sample_submission: sample_submission.csv
+  models_dir: models
+  outputs_dir: outputs
+  results_dir: results
+seed: 42
+columns:
+  id: ID
+  customer_id: customer_id
+  date: purchase_date
+  classification_target: repeat_purchase_90d
+  regression_target: spend_next_90d
+clientes:
+  keep: [customer_type, commercial_region, island, customer_since_year]
+cleaning:
+  strip_strings: true
+  validity_rules:
+    prior_mean_purchase_value: {min: 0, max: 1000000}
+    spend_365d: {min: 0, max: 1000000}
+features:
+  numeric:
+    - Total a Pagar
+    - Total Bruto
+    - Total Liquido
+    - Total Imp_
+    - Total Portes
+    - Total Desc_ Global
+    - Total Desc_ Linha
+    - Custo
+    - N_ Detalhes
+    - invoice_count_current_purchase
+    - days_since_previous_purchase
+    - customer_tenure_days
+    - prior_purchase_count
+    - prior_total_spend
+    - prior_mean_purchase_value
+    - prior_std_purchase_value
+    - prior_min_purchase_value
+    - prior_max_purchase_value
+    - prior_mean_gap_days
+    - prior_std_gap_days
+    - purchase_count_30d
+    - spend_30d
+    - purchase_count_90d
+    - spend_90d
+    - purchase_count_180d
+    - spend_180d
+    - purchase_count_365d
+    - spend_365d
+    - customer_since_year
+  categorical: [payment_type, salesperson, commercial_zone, transport_method, warehouse, document_series, customer_type, commercial_region, island]
+  drop: [ID, random_noise, customer_id, purchase_date, repeat_purchase_90d, spend_next_90d]
+  date_features: [month, day_of_week]
+preprocessing:
+  numeric_imputer: median
+  categorical_imputer: Missing
+  encoder: onehot
+  onehot_min_frequency: 10
+  scaler: none
+cv:
+  strategy: time
+  n_splits: 3
+  gap: 200
+  classification_scoring: [roc_auc, f1, accuracy]
+  regression_scoring: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
+classification:
+  model: hist_gradient_boosting
+  params: {max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+  n_trials: 30
+  search_space:
+    model__max_leaf_nodes: {type: int, low: 8, high: 31}
+    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: true}
+regression:
+  model: hist_gradient_boosting
+  params: {max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+  n_trials: 30
+  search_space:
+    model__max_leaf_nodes: {type: int, low: 8, high: 31}
+    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: true}
+  observed_future_90d_proxy_if_missing: true
+  proxy_purchase_amount_column: Total a Pagar
+  proxy_horizon_days: 90
+threshold: 0.5
+submission_output: label
