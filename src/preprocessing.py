@@ -130,10 +130,19 @@ def drop_redundant_columns(frame, config):
     """
     return frame.drop(columns=[c for c in config["features"].get("redundant", []) if c in frame.columns])
 
+def drop_columns(frame, config):
+    """Drop the columns listed in ``features.drop`` (``ID``, ``random_noise``, etc.).
+
+    This is a convenience for the notebook: the columns are already dropped by
+    ``drop_redundant_columns`` and by the column transformer, so this step is not needed in
+    production.
+    """
+    return frame.drop(columns=[c for c in config["features"].get("drop", []) if c in frame.columns])
 
 def select_and_type(frame, config):
     """Return only the configured feature columns with stable dtypes (float64 / object)."""
     frame = drop_redundant_columns(frame, config)
+    frame = drop_columns(frame, config)
     numeric, categorical = feature_columns(config)
     frame = frame.copy()
     for column in numeric:
