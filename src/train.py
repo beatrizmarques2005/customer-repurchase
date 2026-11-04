@@ -11,11 +11,12 @@ from src.data import path, purchases
 from src.evaluate import evaluate, ordered
 from src.features import make_features
 from src.models import make_pipeline
+from src.preprocessing import clean_training_rows
 from src.tuning import tune
 
 
 def observed_future_spend(frame, config):
-    """Partial-label proxy from later observed training purchases, not true spend."""
+    """Partial-label proxy from later observed training purchases, not True spend."""
     cols = config["columns"]
     days = config["regression"]["proxy_horizon_days"]
     frame = clean(frame, config)
@@ -44,7 +45,8 @@ def observed_future_spend(frame, config):
 
 
 def run_train(config, root, selected, do_tune):
-    frame = purchases(config, root, "train")
+    # Drop the fully empty rows first: they keep a label but carry no information (notebook 01, 4.1).
+    frame = clean_training_rows(purchases(config, root, "train"), config)
     cols = config["columns"]
     models_dir = path(config, root, "models_dir")
     results_dir = path(config, root, "results_dir")

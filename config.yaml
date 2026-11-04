@@ -15,17 +15,18 @@ columns:
   classification_target: repeat_purchase_90d
   regression_target: spend_next_90d
 clientes:
-  keep: [customer_type, commercial_region, island, customer_since_year]
+  keep: [commercial_region, island, customer_since_year]   # customer_type removed: always empty (nb 01, 3.3)
 cleaning:
-  strip_strings: true
+  strip_strings: True
+  drop_empty_training_rows: True   # the 65 empty train rows (nb 01, 4.1); applied by clean_training_rows
   validity_rules:
-    prior_mean_purchase_value: {min: 0, max: 1000000}
+    prior_mean_purchase_value: {min: 0, max: 1000000}   # 1e9 sentinel and negatives -> NaN (nb 01, 6.1)
     spend_365d: {min: 0, max: 1000000}
+    days_since_previous_purchase: {min: 0}              # 16 impossible negative values (-4) in train
+    prior_mean_gap_days: {min: 0}
 features:
   numeric:
-    - Total a Pagar
     - Total Bruto
-    - Total Liquido
     - Total Imp_
     - Total Portes
     - Total Desc_ Global
@@ -52,15 +53,26 @@ features:
     - purchase_count_365d
     - spend_365d
     - customer_since_year
-  categorical: [payment_type, salesperson, commercial_zone, transport_method, warehouse, document_series, customer_type, commercial_region, island]
+    - is_first_purchase   # engineered: prior_purchase_count == 0
+    - is_2015_cohort      # engineered: customer_since_year == 2015
+    - custo_ratio         # engineered: Custo / Total Liquido
+  categorical: [payment_type, salesperson, commercial_zone, transport_method, warehouse, document_series, commercial_region, island]
   drop: [ID, random_noise, customer_id, purchase_date, repeat_purchase_90d, spend_next_90d]
+  redundant: [Total a Pagar, Total Liquido]   # Total a Pagar = Total Liquido + Total Imp_ (nb 01, 9.3); kept only for the ratio and the proxy target
   date_features: [month, day_of_week]
 preprocessing:
   numeric_imputer: median
+  add_missing_indicator: True     # SimpleImputer(add_indicator=True)
   categorical_imputer: Missing
-  encoder: onehot
+  encoder: onehot                 # onehot | ordinal | target
   onehot_min_frequency: 10
-  scaler: none
+  rare_min_frequency: 10          # rare-level grouping for ordinal / target encoders
+  scaler: None                    # None | standard | robust
+  log1p: False                    # set True to apply log1p to the skewed columns below
+  log1p_columns: [Total Bruto, Total Imp_, Total Portes, Total Desc_ Global, Total Desc_ Linha, Custo, N_ Detalhes,
+    days_since_previous_purchase, prior_total_spend, prior_mean_purchase_value, prior_std_purchase_value,
+    prior_min_purchase_value, prior_max_purchase_value, prior_mean_gap_days, prior_std_gap_days,
+    spend_30d, spend_90d, spend_180d, spend_365d]
 cv:
   strategy: time
   n_splits: 3
@@ -73,16 +85,16 @@ classification:
   n_trials: 30
   search_space:
     model__max_leaf_nodes: {type: int, low: 8, high: 31}
-    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: true}
+    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: True}
 regression:
   model: hist_gradient_boosting
   params: {max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
   n_trials: 30
   search_space:
     model__max_leaf_nodes: {type: int, low: 8, high: 31}
-    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: true}
-  observed_future_90d_proxy_if_missing: true
-  proxy_purchase_amount_column: Total a Pagar
+    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: True}
+  observed_future_90d_proxy_if_missing: True
+  proxy_purchase_amount_column: Total a Pagar   # raw column, still available before feature selection
   proxy_horizon_days: 90
 threshold: 0.5
 submission_output: label
