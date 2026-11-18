@@ -2,11 +2,17 @@
 import pandas as pd
 
 
-def is_text(series):
+def is_text(series: pd.Series) -> bool:
+    """Return True if the series holds strings."""
     return series.dtype == object or pd.api.types.is_string_dtype(series.dtype)
 
 
-def clean(frame, config):
+def clean(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Strip text columns and set values outside ``cleaning.validity_rules`` to NaN.
+
+    Rows are never removed. The bounds come from the config and nothing is learned from the
+    data, so the same call is safe on train, validation and test rows.
+    """
     frame = frame.copy()
     if config["cleaning"]["strip_strings"]:
         for column in [c for c in frame.columns if is_text(frame[c])]:

@@ -1,5 +1,6 @@
 """Predict one JSON or key=value purchase."""
 import json
+from pathlib import Path
 
 import pandas as pd
 
@@ -7,7 +8,12 @@ from src.data import attach_customers
 from src.predict import infer
 
 
-def run_client(config, root, input_path, fields):
+def run_client(config: dict, root: Path, input_path: Path | None, fields: list[str]) -> None:
+    """Score a single purchase and print its probability, decision and expected spend as JSON.
+
+    The purchase comes either from a JSON file (``--input``) or from ``key=value`` arguments,
+    never both. Missing fields are allowed; the pipeline imputes them.
+    """
     if input_path and fields:
         raise ValueError("Use either --input or key=value arguments")
     if input_path:
