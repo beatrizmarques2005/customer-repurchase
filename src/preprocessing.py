@@ -55,8 +55,8 @@ def clean_training_rows(frame: pd.DataFrame, config: dict | None = None) -> pd.D
     """Drop the fully empty training rows (they keep a label but no information).
 
     Use on the training frame only: the test set must keep every row, because predictions are
-    matched to ``sample_submission.csv`` by ID. Pass ``config=None`` to skip nothing but still
-    use the default column names.
+    matched to ``sample_submission.csv`` by ID. With ``config=None`` the project's
+    ``config.yaml`` is read from disk (handy in notebooks).
     """
     if config is None:
         import yaml
