@@ -9,7 +9,8 @@ from src.predict import run_predict
 from src.train import run_train
 
 
-def main():
+def main() -> None:
+    """Parse the ``train`` / ``predict`` / ``client`` subcommand, load ``config.yaml`` and dispatch."""
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     train = sub.add_parser("train")

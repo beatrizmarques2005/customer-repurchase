@@ -35,7 +35,7 @@ COST_RATIO = "custo_ratio"
 # ---------------------------------------------------------------------------
 # 1. Training-only row filter
 # ---------------------------------------------------------------------------
-def empty_row_mask(frame, config):
+def empty_row_mask(frame: pd.DataFrame, config: dict) -> pd.Series:
     """Return True for rows whose purchase payload is entirely blank.
 
     The payload is every column except the row ID, the customer ID, the two targets and the
@@ -51,7 +51,7 @@ def empty_row_mask(frame, config):
     return frame[payload].isna().all(axis=1)
 
 
-def clean_training_rows(frame, config=None):
+def clean_training_rows(frame: pd.DataFrame, config: dict | None = None) -> pd.DataFrame:
     """Drop the fully empty training rows (they keep a label but no information).
 
     Use on the training frame only: the test set must keep every row, because predictions are
@@ -70,7 +70,7 @@ def clean_training_rows(frame, config=None):
 # ---------------------------------------------------------------------------
 # 2. Stateless row-level steps
 # ---------------------------------------------------------------------------
-def add_purchase_flags(frame, config=None):
+def add_purchase_flags(frame: pd.DataFrame, config: dict | None = None) -> pd.DataFrame:
     """Add ``is_first_purchase`` and ``is_2015_cohort`` (notebook 01, sections 9.2 and 3.4).
 
     ``is_first_purchase`` separates a legitimate "no history" null (``prior_purchase_count == 0``,
@@ -86,7 +86,7 @@ def add_purchase_flags(frame, config=None):
     return frame
 
 
-def add_cost_ratio(frame, config=None):
+def add_cost_ratio(frame: pd.DataFrame, config: dict | None = None) -> pd.DataFrame:
     """Add ``custo_ratio = Custo / Total Liquido`` with a safe division.
 
     Rows with a missing or non-positive net total, and any infinite result, become NaN.
@@ -100,7 +100,7 @@ def add_cost_ratio(frame, config=None):
     return frame
 
 
-def add_date_features(frame, config):
+def add_date_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Add the configured ``month`` / ``day_of_week`` features from the purchase date."""
     frame = frame.copy()
     date_column = config["columns"]["date"]
@@ -114,14 +114,14 @@ def add_date_features(frame, config):
     return frame
 
 
-def engineer_features(frame, config):
+def engineer_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Run every stateless feature-engineering step on a cleaned frame (no column selection)."""
     frame = add_purchase_flags(frame, config)
     frame = add_cost_ratio(frame, config)
     return add_date_features(frame, config)
 
 
-def drop_redundant_columns(frame, config):
+def drop_redundant_columns(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Drop the columns listed in ``features.redundant`` (``Total a Pagar`` and ``Total Liquido``).
 
     ``Total a Pagar = Total Liquido + Total Imp_`` exactly, so both are derivable from the
@@ -130,7 +130,7 @@ def drop_redundant_columns(frame, config):
     """
     return frame.drop(columns=[c for c in config["features"].get("redundant", []) if c in frame.columns])
 
-def drop_columns(frame, config):
+def drop_columns(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Drop the columns listed in ``features.drop`` (``ID``, ``random_noise``, etc.).
 
     This is a convenience for the notebook: the columns are already dropped by
@@ -139,7 +139,7 @@ def drop_columns(frame, config):
     """
     return frame.drop(columns=[c for c in config["features"].get("drop", []) if c in frame.columns])
 
-def select_and_type(frame, config):
+def select_and_type(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Return only the configured feature columns with stable dtypes (float64 / object)."""
     frame = drop_redundant_columns(frame, config)
     frame = drop_columns(frame, config)
@@ -159,34 +159,39 @@ def select_and_type(frame, config):
 class _ConfigTransformer(BaseEstimator, TransformerMixin):
     """Base class for stateless, config-driven DataFrame transformers."""
 
-    def __init__(self, config):
+    def __init__(self, config: dict) -> None:
         self.config = config
 
-    def fit(self, X, y=None):
+    def fit(self, X: pd.DataFrame, y: pd.Series | None = None) -> "_ConfigTransformer":
+        """Learn nothing; these steps are stateless."""
         return self
 
 
 class RowCleaner(_ConfigTransformer):
     """Strip strings and apply the ``cleaning.validity_rules`` (out-of-range values -> NaN)."""
 
-    def transform(self, X):
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        """Return ``cleaning.clean(X)``."""
         return clean(X, self.config)
 
 
 class FeatureEngineer(_ConfigTransformer):
     """Add flags, ``custo_ratio`` and date features."""
 
-    def transform(self, X):
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        """Return ``engineer_features(X)``."""
         return engineer_features(X, self.config)
 
 
 class FeatureSelector(_ConfigTransformer):
     """Drop redundant columns, then keep and type the configured feature columns."""
 
-    def transform(self, X):
+    def transform(self, X: pd.DataFrame) -> pd.DataFrame:
+        """Return ``select_and_type(X)``."""
         return select_and_type(X, self.config)
 
-    def get_feature_names_out(self, input_features=None):
+    def get_feature_names_out(self, input_features: list[str] | None = None) -> np.ndarray:
+        """Return the configured feature names, numeric first."""
         numeric, categorical = feature_columns(self.config)
         return np.array([*numeric, *categorical], dtype=object)
 
@@ -194,7 +199,7 @@ class FeatureSelector(_ConfigTransformer):
 # ---------------------------------------------------------------------------
 # 3. Stateful column transformer
 # ---------------------------------------------------------------------------
-def log1p_nonnegative(values):
+def log1p_nonnegative(values: np.ndarray) -> np.ndarray:
     """``log1p`` for skewed, non-negative values; NaN is preserved and negatives are clipped to 0."""
     return np.log1p(np.clip(values, 0, None))
 
@@ -207,11 +212,12 @@ class RareCategoryGrouper(BaseEstimator, TransformerMixin):
     ``OneHotEncoder(min_frequency=...)`` already provides natively.
     """
 
-    def __init__(self, min_frequency=10, other_label="Other"):
+    def __init__(self, min_frequency: int = 10, other_label: str = "Other") -> None:
         self.min_frequency = min_frequency
         self.other_label = other_label
 
-    def fit(self, X, y=None):
+    def fit(self, X: pd.DataFrame | np.ndarray, y: pd.Series | None = None) -> "RareCategoryGrouper":
+        """Store, per column, the categories seen at least ``min_frequency`` times."""
         frame = pd.DataFrame(X)
         self.columns_ = list(frame.columns)
         self.frequent_ = {c: set(frame[c].value_counts().loc[lambda s: s >= self.min_frequency].index)
@@ -219,24 +225,32 @@ class RareCategoryGrouper(BaseEstimator, TransformerMixin):
         self.n_features_in_ = len(self.columns_)
         return self
 
-    def transform(self, X):
+    def transform(self, X: pd.DataFrame | np.ndarray) -> pd.DataFrame:
+        """Replace every category not stored in ``fit`` by ``other_label``."""
         frame = pd.DataFrame(X, columns=self.columns_).copy()
         for column in self.columns_:
             frame[column] = frame[column].where(frame[column].isin(self.frequent_[column]), self.other_label)
         return frame.astype(object)
 
-    def get_feature_names_out(self, input_features=None):
+    def get_feature_names_out(self, input_features: list[str] | None = None) -> np.ndarray:
+        """Return the input column names (grouping does not change the columns)."""
         return np.asarray(self.columns_, dtype=object)
 
 
-def _scaler(name):
+def _scaler(name: str) -> StandardScaler | RobustScaler | None:
+    """Return the scaler named in ``preprocessing.scaler``, or None for no scaling."""
     scalers = {"None": None, "standard": StandardScaler, "robust": RobustScaler}
     if name not in scalers:
         raise ValueError(f"preprocessing.scaler must be one of {sorted(scalers)}")
     return None if scalers[name] is None else scalers[name]()
 
 
-def _encoder(options):
+def _encoder(options: dict) -> OneHotEncoder | OrdinalEncoder | TargetEncoder:
+    """Return the categorical encoder named in ``preprocessing.encoder``.
+
+    Unseen test categories never raise: one-hot maps them to the infrequent column (all zeros if
+    there is none), ordinal to -1.
+    """
     name = options["encoder"]
     if name == "onehot":
         return OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=options["onehot_min_frequency"],
@@ -248,7 +262,8 @@ def _encoder(options):
     raise ValueError("preprocessing.encoder must be onehot, ordinal or target")
 
 
-def _numeric_steps(options, log=False):
+def _numeric_steps(options: dict, log: bool = False) -> list[tuple[str, BaseEstimator]]:
+    """Return the numeric steps: optional ``log1p``, imputation (with indicators) and optional scaler."""
     steps = []
     if log:
         steps.append(("log1p", FunctionTransformer(log1p_nonnegative, feature_names_out="one-to-one")))
@@ -260,7 +275,7 @@ def _numeric_steps(options, log=False):
     return steps
 
 
-def make_preprocessor(config):
+def make_preprocessor(config: dict) -> ColumnTransformer:
     """Build the configured ``ColumnTransformer`` (unfitted) for the frame made by ``make_features``.
 
     Numeric: optional ``log1p`` on the skewed columns, median imputation with missing-value
@@ -287,7 +302,7 @@ def make_preprocessor(config):
 # ---------------------------------------------------------------------------
 # 4. Complete pipeline from a raw joined frame
 # ---------------------------------------------------------------------------
-def build_preprocessing_pipeline(config):
+def build_preprocessing_pipeline(config: dict) -> Pipeline:
     """Chain row cleaning, feature engineering, selection and ``make_preprocessor``.
 
     Input: a raw purchase frame joined with the customer table (``data.purchases``). Output: the

@@ -1,6 +1,7 @@
 """Fit, evaluate, and save both stages of the hurdle model."""
 import json
 import warnings
+from pathlib import Path
 
 import joblib
 import numpy as np
@@ -15,8 +16,12 @@ from src.preprocessing import clean_training_rows
 from src.tuning import tune
 
 
-def observed_future_spend(frame, config):
-    """Partial-label proxy from later observed training purchases, not True spend."""
+def observed_future_spend(frame: pd.DataFrame, config: dict) -> pd.Series:
+    """Partial-label proxy from later observed training purchases, not True spend.
+
+    For each purchase, sums what the same customer paid in the next ``proxy_horizon_days``.
+    Only used when the regression target column is missing from ``train.csv``.
+    """
     cols = config["columns"]
     days = config["regression"]["proxy_horizon_days"]
     frame = clean(frame, config)
@@ -44,7 +49,13 @@ def observed_future_spend(frame, config):
     return result
 
 
-def run_train(config, root, selected, do_tune):
+def run_train(config: dict, root: Path, selected: str, do_tune: bool) -> None:
+    """Train the classifier, the regressor or both, and save models and CV results.
+
+    Per task: optional Optuna tuning, temporal CV (``results/<task>_cv.csv``), final fit on all
+    eligible rows (``models/*.joblib``) and an entry in ``results/run_report.json``. The
+    regressor uses only rows with ``repeat_purchase_90d == 1`` and a known spend.
+    """
     # Drop the fully empty rows first: they keep a label but carry no information (notebook 01, 4.1).
     frame = clean_training_rows(purchases(config, root, "train"), config)
     cols = config["columns"]
