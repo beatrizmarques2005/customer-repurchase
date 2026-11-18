@@ -1,4 +1,6 @@
 """Load fitted models and write prediction tables."""
+from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
@@ -7,7 +9,12 @@ from src.data import path, purchases
 from src.features import make_features
 
 
-def infer(frame, config, root):
+def infer(frame: pd.DataFrame, config: dict, root: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Score purchases with the saved models and return ``(probability, decision, spend)``.
+
+    ``decision`` is ``probability >= threshold``. Spend is predicted only for purchases with
+    decision 1 (clipped at 0) and is 0 for the rest, so both outputs stay consistent.
+    """
     folder = path(config, root, "models_dir")
     classifier = joblib.load(folder / "classifier.joblib")
     regressor = joblib.load(folder / "regressor.joblib")
@@ -21,7 +28,11 @@ def infer(frame, config, root):
     return probability, decision, spend
 
 
-def run_predict(config, root):
+def run_predict(config: dict, root: Path) -> None:
+    """Predict the test set and write ``submission.csv`` (Kaggle) and ``regression_predictions.csv``.
+
+    Raises if the test IDs do not match ``sample_submission.csv`` in count and order.
+    """
     frame = purchases(config, root, "test")
     cols = config["columns"]
     probability, decision, spend = infer(frame, config, root)

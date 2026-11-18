@@ -225,3 +225,12 @@ outputs/
 results/
 venv/
 .venv/
+
+# Claude Code
+CLAUDE.md
+Guidelines.md
+notas/
+
+docs/limpeza.md
+
+notebooks/analise_random_noise.ipynb

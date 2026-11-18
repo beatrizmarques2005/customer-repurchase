@@ -1,16 +1,23 @@
 """Optuna search over configured pipeline parameters."""
 import optuna
+import pandas as pd
 from sklearn.model_selection import cross_val_score
 
 from src.evaluate import splitter
 from src.models import make_pipeline
 
 
-def tune(config, task, x, y):
+def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series) -> tuple[dict, float]:
+    """Search ``config[task].search_space`` with Optuna and return the best params and CV score.
+
+    Each trial is scored by the mean CV value of the first metric in ``cv.<task>_scoring``,
+    with the same splitter as ``evaluate``.
+    """
     spec = config[task]
     scoring = config["cv"][f"{task}_scoring"][0]
 
-    def objective(trial):
+    def objective(trial: optuna.Trial) -> float:
+        """Sample one parameter set from the search space and return its mean CV score."""
         params = {}
         for key, space in spec["search_space"].items():
             kind = space["type"]
