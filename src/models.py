@@ -26,7 +26,11 @@ REGRESSORS = {
 STOCHASTIC = {"decision_tree", "random_forest", "hist_gradient_boosting", "logistic_regression"}
 
 
-def make_pipeline(config, task):
+def make_pipeline(config: dict, task: str) -> Pipeline:
+    """Build the unfitted ``prep -> model`` pipeline for the model named in ``config[task]``.
+
+    Stochastic models get ``random_state = seed`` unless the config sets one, for reproducibility.
+    """
     spec = config[task]
     registry = CLASSIFIERS if task == "classification" else REGRESSORS
     name = spec["model"]
