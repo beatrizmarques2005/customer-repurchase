@@ -165,7 +165,6 @@ def add_new_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
         frame["discount_rate"] = frame["total_discount"] / (frame["Total Bruto"] + EPS)
         
         frame["gross_margin"] = frame["Total Liquido"] - frame["Custo"]
-        frame["margin_pct"] = frame["gross_margin"] / (frame["Total Liquido"] + EPS)
         
         frame["avg_line_item_value"] = frame["Total Liquido"] / (frame["N_ Detalhes"] + EPS)
         frame["has_shipping_fee"] = (frame["Total Portes"] > 0).astype(int)
