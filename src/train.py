@@ -95,6 +95,7 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool) -> None:
         report[task] = {"rows": len(rows), "target_source": provenance, "tuned": do_tune,
                         "best_params": best, "cv": cv_table.to_dict(orient="records")}
         if do_tune:
+            report[task]["tuning_metric"] = config["cv"][task]["selection_metric"]
             report[task]["best_cv_objective"] = objective
         print(f"{task}: {len(rows)} rows; {provenance}\n{cv_table.to_string(index=False)}")
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

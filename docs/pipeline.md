@@ -55,11 +55,11 @@ Como a metade sem estado não aprende nada, aplicá-la antes da CV não deixa pa
 3. Escolhe as linhas elegíveis: as que têm o alvo preenchido. Na regressão, também `repeat_purchase_90d == 1`, o que dá 3 425 linhas; as 229 com `repeat = 1` e gasto nulo ficam de fora.
 4. `features.make_features` dá a matriz `x` (32 numéricas + 8 categóricas).
 5. `evaluate.ordered` ordena por `purchase_date` (a CV temporal precisa disso).
-6. Com `--tune`: `tuning.tune` corre o Optuna sobre `search_space`, avaliando cada tentativa pela **primeira** métrica de `cv.<tarefa>_scoring`.
+6. Com `--tune`: `tuning.tune` corre o Optuna sobre `tuning.search_spaces.<tarefa>.<modelo>`, avaliando cada tentativa por `cv.<tarefa>.selection_metric`.
 7. `models.make_pipeline` constrói `prep → model` com os parâmetros do config (e os do tuning, se houver).
-8. `evaluate.evaluate` faz a CV (`TimeSeriesSplit`, 3 folds, `gap` 200) e grava `results/<tarefa>_cv.csv`, com a média de treino, de validação e o gap por métrica.
+8. `evaluate.evaluate` faz a CV (`TimeSeriesSplit`, 5 folds, `gap` 200) e grava `results/<tarefa>_cv.csv`, com a média de treino, de validação e o gap por cada métrica de `cv.<tarefa>.metrics`.
 9. Ajusta o pipeline em **todas** as linhas elegíveis e grava `models/classifier.joblib` ou `models/regressor.joblib`.
-10. Atualiza `results/run_report.json` (linhas usadas, origem do alvo, parâmetros, CV).
+10. Atualiza `results/run_report.json` (linhas usadas, origem do alvo, parâmetros, CV; com `--tune`, também `tuning_metric` e `best_cv_objective`).
 
 O `observed_future_spend` (proxy do gasto) só é usado se a coluna `spend_next_90d` **não existir** no `train.csv`. Como existe, hoje nunca corre.
 

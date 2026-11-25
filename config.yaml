@@ -99,8 +99,49 @@ cv:
   strategy: time
   n_splits: 5
   gap: 200
-  classification_scoring: [f1, roc_auc, accuracy]
-  regression_scoring: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
+  # metrics: reported for every run. selection_metric: one of metrics, the one tuning maximises.
+  classification:
+    metrics: [f1, roc_auc, accuracy]
+    selection_metric: f1                          # Kaggle metric
+  regression:
+    metrics: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
+    selection_metric: neg_mean_absolute_error
+
+# Optuna search, run with `main.py train --tune`, on the model set in <task>.model and scored on
+# cv.<task>.selection_metric. Keys are Pipeline parameter names (model__<param>).
+# Types: int / float (low, high, log) or categorical (choices).
+tuning:
+  n_trials: 30
+  search_spaces:
+    classification:
+      logistic_regression:
+        model__C: {type: float, low: 0.0001, high: 100, log: True}
+      knn:
+        model__n_neighbors: {type: int, low: 3, high: 100, log: True}
+        model__weights: {type: categorical, choices: [uniform, distance]}
+      decision_tree:
+        model__max_depth: {type: int, low: 1, high: 20}
+        model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
+        model__criterion: {type: categorical, choices: [gini, entropy]}
+      random_forest:
+        model__n_estimators: {type: int, low: 50, high: 200}
+        model__max_depth: {type: categorical, choices: [null, 5, 10, 15, 20]}
+        model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
+        model__max_features: {type: categorical, choices: [sqrt, log2, 0.5, 1.0]}
+      hist_gradient_boosting:
+        model__max_leaf_nodes: {type: int, low: 8, high: 31}
+        model__learning_rate: {type: float, low: 0.02, high: 0.2, log: True}
+    regression:
+      ridge:
+        model__alpha: {type: float, low: 0.001, high: 1000, log: True}
+      random_forest:
+        model__n_estimators: {type: int, low: 50, high: 200}
+        model__max_depth: {type: categorical, choices: [null, 5, 10, 15, 20]}
+        model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
+        model__max_features: {type: categorical, choices: [sqrt, log2, 0.5, 1.0]}
+      hist_gradient_boosting:
+        model__max_leaf_nodes: {type: int, low: 8, high: 31}
+        model__learning_rate: {type: float, low: 0.02, high: 0.2, log: True}
 
 selection:
   enabled: True
@@ -112,10 +153,6 @@ classification:
   selection:
     enabled: True
     min_votes: 2
-  n_trials: 30
-  search_space:
-    model__max_leaf_nodes: {type: int, low: 8, high: 31}
-    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: True}
 
 regression:
   model: hist_gradient_boosting
@@ -123,10 +160,6 @@ regression:
   selection:
     enabled: True
     min_votes: 2
-  n_trials: 30
-  search_space:
-    model__max_leaf_nodes: {type: int, low: 8, high: 31}
-    model__learning_rate: {type: float, low: 0.02, high: 0.2, log: True}
   observed_future_90d_proxy_if_missing: True
   proxy_purchase_amount_column: Total a Pagar   # raw column, still available before feature selection
   proxy_horizon_days: 90

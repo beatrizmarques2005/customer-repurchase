@@ -35,7 +35,7 @@ def evaluate(pipeline: Pipeline, x: pd.DataFrame, y: pd.Series, config: dict, ta
     ``neg_*`` metrics are turned back into positive errors; a positive ``gap`` always means
     the model does better on train than on validation (overfitting).
     """
-    metrics = config["cv"][f"{task}_scoring"]
+    metrics = config["cv"][task]["metrics"]
     scores = cross_validate(pipeline, x, y, cv=splitter(config, task), scoring=metrics,
                             return_train_score=True, error_score="raise", n_jobs=1)
     rows = []

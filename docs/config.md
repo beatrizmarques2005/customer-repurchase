@@ -1,6 +1,6 @@
 # `config.yaml`
 
-O que controla cada secção, que código a lê e porque tem os valores atuais. O `config.yaml` é a fonte de verdade: se este doc divergir, manda o ficheiro. Valores lidos em 2026-11-18.
+O que controla cada secção, que código a lê e porque tem os valores atuais. O `config.yaml` é a fonte de verdade: se este doc divergir, manda o ficheiro. Valores lidos em 2026-11-18; secções `cv` e `tuning` atualizadas em 2026-11-25.
 
 ## `paths`
 
@@ -66,17 +66,32 @@ Com `HistGradientBoosting` (modelo baseado em árvores) o scaler e o `log1p` nã
 
 ## `cv`
 
-Lido por `evaluate.splitter` e `evaluate.evaluate`.
+Lido por `evaluate.splitter`, `evaluate.evaluate` e `tuning.tune`.
 
 | Chave | Valor | Efeito |
 |---|---|---|
 | `strategy` | `time` | `TimeSeriesSplit` sobre as linhas ordenadas por data (`stratified` = k-fold baralhado) |
-| `n_splits` | `3` | número de folds |
+| `n_splits` | `5` | número de folds |
 | `gap` | `200` | linhas deixadas de fora entre o treino e a validação de cada fold |
-| `classification_scoring` | `roc_auc, f1, accuracy` | métricas reportadas; a **primeira** é a que o tuning otimiza |
-| `regression_scoring` | `neg_mean_absolute_error, neg_root_mean_squared_error, r2` | idem; os `neg_` são reportados como erros positivos |
+| `<tarefa>.metrics` | classificação: `f1, roc_auc, accuracy`; regressão: `neg_mean_absolute_error, neg_root_mean_squared_error, r2` | métricas reportadas na tabela de CV; os `neg_` são reportados como erros positivos. A ordem não importa |
+| `<tarefa>.selection_metric` | classificação: `f1` (métrica do Kaggle); regressão: `neg_mean_absolute_error` | a métrica que o tuning maximiza; deve ser uma das `metrics` |
+
+`strategy`, `n_splits` e `gap` são comuns às duas tarefas; as métricas são por tarefa (`cv.classification` e `cv.regression`). Mudar o `selection_metric` muda só o que o Optuna otimiza; a tabela de CV continua a mostrar todas as `metrics`.
 
 A CV é temporal porque as linhas de teste são posteriores às de treino e o mesmo cliente aparece várias vezes. O `gap` serve para que o alvo a 90 dias das últimas compras de treino não se sobreponha ao período de validação. Atenção: o `gap` conta **linhas**, não dias.
+
+## `tuning`
+
+Pesquisa Optuna, só corre com `python main.py train --tune`. Lido por `tuning.tune`.
+
+| Chave | Efeito |
+|---|---|
+| `n_trials` | número de tentativas do Optuna, igual nas duas tarefas (hoje `30`) |
+| `search_spaces.<tarefa>.<modelo>` | espaço de pesquisa de cada modelo: `{parâmetro: {type: int/float, low, high, log}}` ou `{parâmetro: {type: categorical, choices}}`. As chaves têm o prefixo `model__` porque o modelo é o passo `model` do `Pipeline` |
+
+O `tune` usa o espaço do modelo escolhido em `<tarefa>.model`: trocar de modelo troca automaticamente o espaço. Cada tentativa é avaliada pela média da CV em `cv.<tarefa>.selection_metric`, com o mesmo splitter do `evaluate`. Se o modelo não tiver espaço (ex. `dummy`), o `tune` dá erro a dizer onde o acrescentar.
+
+Hoje há espaço para todos os modelos dos registos, exceto o `dummy`: classificação `logistic_regression`, `knn`, `decision_tree`, `random_forest`, `hist_gradient_boosting`; regressão `ridge`, `random_forest`, `hist_gradient_boosting`. Um modelo novo precisa de entrar no registo de `models.py` e de ter o seu espaço aqui.
 
 ## `classification` e `regression`
 
@@ -86,8 +101,6 @@ A mesma estrutura nas duas tarefas. Lido por `models.make_pipeline` e `tuning.tu
 |---|---|
 | `model` | nome no registo de `models.py` (`CLASSIFIERS` / `REGRESSORS`); hoje `hist_gradient_boosting` nas duas |
 | `params` | hiperparâmetros fixos passados ao modelo |
-| `n_trials` | número de tentativas do Optuna (só com `--tune`) |
-| `search_space` | `{parâmetro: {type, low, high, log}}` ou `{type: categorical, choices}`. As chaves têm o prefixo `model__` porque o modelo é o passo `model` do `Pipeline` |
 
 Só em `regression`: `observed_future_90d_proxy_if_missing`, `proxy_purchase_amount_column` e `proxy_horizon_days` configuram o alvo substituto que o `train.py` constrói **se** `spend_next_90d` não existir. Como a coluna existe, hoje não têm efeito.
 
