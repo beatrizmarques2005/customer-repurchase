@@ -75,9 +75,9 @@ preprocessing:
     spend_30d, spend_90d, spend_180d, spend_365d]
 cv:
   strategy: time
-  n_splits: 3
+  n_splits: 5
   gap: 200
-  classification_scoring: [roc_auc, f1, accuracy]
+  classification_scoring: [f1, roc_auc, accuracy]
   regression_scoring: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
 classification:
   model: hist_gradient_boosting
