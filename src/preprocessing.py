@@ -113,12 +113,74 @@ def add_date_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
         frame["day_of_week"] = date.dt.dayofweek
     return frame
 
+def add_new_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
+    """Add any new features that are not part of the original dataset."""
+    frame = frame.copy()
+    EPS = 1e-5
+
+    required_cols = {
+    "purchase_count_30d",
+    "purchase_count_90d",
+    "purchase_count_365d",
+    "spend_90d",
+    "spend_365d",
+    "Total Liquido",
+    "prior_mean_purchase_value",
+    "customer_tenure_days",
+    "prior_purchase_count",
+    "prior_total_spend",
+    "days_since_previous_purchase",
+    "prior_mean_gap_days",
+    "prior_std_gap_days",
+    "Total Desc_ Global",
+    "Total Desc_ Linha",
+    "Total Bruto",
+    "Custo",
+    "N_ Detalhes",
+    "Total Portes",
+    "invoice_count_current_purchase",
+    }
+
+    missing_cols = required_cols - set(frame.columns)
+
+    if not missing_cols:
+        frame["freq_ratio_30_to_90"] = frame["purchase_count_30d"] / (frame["purchase_count_90d"] + EPS)
+        frame["freq_ratio_90_to_365"] = frame["purchase_count_90d"] / (frame["purchase_count_365d"] + EPS)
+        
+        frame["spend_ratio_90_to_365"] = frame["spend_90d"] / (frame["spend_365d"] + EPS)
+        frame["recent_vs_historical_ticket"] = frame["Total Liquido"] / (frame["prior_mean_purchase_value"] + EPS)
+        
+        tenure_years = (frame["customer_tenure_days"] / 365.25) + EPS
+        frame["purchases_per_tenure_year"] = frame["prior_purchase_count"] / tenure_years
+        frame["spend_per_tenure_year"] = frame["prior_total_spend"] / tenure_years
+        
+        frame["gap_ratio_to_mean"] = frame["days_since_previous_purchase"] / (frame["prior_mean_gap_days"] + EPS)
+        frame["gap_zscore"] = (frame["days_since_previous_purchase"] - frame["prior_mean_gap_days"]) / (frame["prior_std_gap_days"] + EPS)
+        
+        frame["expected_purchases_in_90d"] = 90.0 / (frame["prior_mean_gap_days"] + EPS)
+        frame["is_frequent_90d_buyer"] = (frame["prior_mean_gap_days"] <= 90).astype(int)
+        frame["gap_cv"] = frame["prior_std_gap_days"] / (frame["prior_mean_gap_days"] + EPS)
+        
+        frame["total_discount"] = frame["Total Desc_ Global"] + frame["Total Desc_ Linha"]
+        frame["discount_rate"] = frame["total_discount"] / (frame["Total Bruto"] + EPS)
+        
+        frame["gross_margin"] = frame["Total Liquido"] - frame["Custo"]
+        
+        frame["avg_line_item_value"] = frame["Total Liquido"] / (frame["N_ Detalhes"] + EPS)
+        frame["has_shipping_fee"] = (frame["Total Portes"] > 0).astype(int)
+        frame["is_multi_invoice"] = (frame["invoice_count_current_purchase"] > 1).astype(int)
+    else:
+        print(f"Skipping feature engineering. Missing columns: {missing_cols}")
+    
+    return frame
+
 
 def engineer_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Run every stateless feature-engineering step on a cleaned frame (no column selection)."""
     frame = add_purchase_flags(frame, config)
     frame = add_cost_ratio(frame, config)
-    return add_date_features(frame, config)
+    frame = add_date_features(frame, config)
+    return add_new_features(frame, config)
 
 
 def drop_redundant_columns(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
