@@ -129,6 +129,37 @@ tuning:
         model__max_depth: {type: categorical, choices: [null, 5, 10, 15, 20]}
         model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
         model__max_features: {type: categorical, choices: [sqrt, log2, 0.5, 1.0]}
+      oblique_random_forest:
+        # model__n_estimators: # add search space here
+        # model__estimator__project__n_components: # add search space here
+        # model__estimator__project__density: # add search space here
+        # model__estimator__tree__max_depth: # add search space here
+        # model__estimator__tree__min_samples_leaf: # add search space here
+        # model__estimator__tree__max_features: # add search space here
+      adaboost:
+        # model__n_estimators: # add search space here
+        # model__learning_rate: # add search space here
+        # model__estimator__max_depth: # add search space here
+      gradient_boosting:
+        # model__n_estimators: # add search space here
+        # model__learning_rate: # add search space here
+        # model__max_depth: # add search space here
+        # model__min_samples_leaf: # add search space here
+        # model__subsample: # add search space here
+        # model__max_features: # add search space here
+      naive_bayes:
+        # model__var_smoothing: # add search space here
+      xgboost:
+        # model__n_estimators: # add search space here
+        # model__learning_rate: # add search space here
+        # model__max_depth: # add search space here
+        # model__min_child_weight: # add search space here
+        # model__subsample: # add search space here
+        # model__colsample_bytree: # add search space here
+        # model__reg_lambda: # add search space here
+        # model__reg_alpha: # add search space here
+        # model__gamma: # add search space here
+        # model__scale_pos_weight: # add search space here
       hist_gradient_boosting:
         model__max_iter: {type: int, low: 25, high: 500, log: true}
         model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
@@ -138,6 +169,13 @@ tuning:
     regression:
       ridge:
         model__alpha: {type: float, low: 0.001, high: 1000, log: True}
+      decision_tree:
+        # model__max_depth: # add search space here
+        # model__min_samples_leaf: # add search space here
+        # model__min_samples_split: # add search space here
+        # model__criterion: # add search space here
+        # model__max_features: # add search space here
+        # model__ccp_alpha: # add search space here
       random_forest:
         model__n_estimators: {type: int, low: 50, high: 200}
         model__max_depth: {type: categorical, choices: [null, 5, 10, 15, 20]}
@@ -163,7 +201,12 @@ classification:
   # logistic_regression:    {max_iter: 2000, class_weight: balanced}
   # decision_tree:          {random_state: 42, class_weight: balanced}
   # random_forest:          {n_estimators: 200, random_state: 42, n_jobs: -1, class_weight: balanced}
+  # oblique_random_forest:  {n_estimators: 200, n_components: 10, min_samples_leaf: 10, n_jobs: -1}
+  # adaboost:               {n_estimators: 100, max_depth: 1, learning_rate: 0.5}
+  # gradient_boosting:      {n_estimators: 100, max_depth: 3, learning_rate: 0.05}
   # hist_gradient_boosting: {random_state: 42, class_weight: balanced, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+  # naive_bayes:            {var_smoothing: 1.0e-9}
+  # xgboost:                {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
   selection:
     enabled: True
     min_votes: 2
@@ -173,6 +216,7 @@ regression:
   params: {random_state: 42, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
   # Other models' params, to swap in.
   # ridge:                  {random_state: 42, alpha: 1.0}
+  # decision_tree:          {max_depth: 8, min_samples_leaf: 20}
   # random_forest:          {n_estimators: 200, random_state: 42, n_jobs: -1}
   # hist_gradient_boosting: {random_state: 42, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
   selection:

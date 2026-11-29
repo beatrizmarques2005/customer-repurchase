@@ -1,9 +1,13 @@
-"""Scikit-learn estimator registries, feature selection and pipelines."""
+"""Estimator registries, feature selection and scikit-learn pipelines."""
+from typing import Any
+
 import numpy as np
 from scipy import sparse
 from sklearn.base import BaseEstimator
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
+    AdaBoostClassifier,
+    BaggingClassifier,
     GradientBoostingClassifier,
     GradientBoostingRegressor,
     HistGradientBoostingClassifier,
@@ -13,12 +17,39 @@ from sklearn.ensemble import (
 )
 from sklearn.feature_selection import SelectorMixin
 from sklearn.linear_model import Lasso, LogisticRegression, Ridge
+from sklearn.naive_bayes import GaussianNB
 from sklearn.neighbors import KNeighborsClassifier
 from sklearn.pipeline import Pipeline, make_pipeline as sk_make_pipeline
 from sklearn.preprocessing import StandardScaler
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.random_projection import SparseRandomProjection
+from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from xgboost import XGBClassifier
 
 from src.preprocessing import make_preprocessor
+
+
+def adaboost(max_depth: int = 1, **params: Any) -> AdaBoostClassifier:
+    """Build AdaBoost with a decision tree whose depth can be set in the configuration."""
+    return AdaBoostClassifier(estimator=DecisionTreeClassifier(max_depth=max_depth), **params)
+
+
+def oblique_random_forest(
+    n_estimators: int = 100,
+    n_components: int = 10,
+    density: float | str = "auto",
+    random_state: int | None = None,
+    n_jobs: int | None = None,
+    **tree_params: Any,
+) -> BaggingClassifier:
+    """Bag decision trees that each split on their own sparse random projection."""
+    tree_params.setdefault("max_features", "sqrt")
+    oblique_tree = Pipeline([
+        ("project", SparseRandomProjection(n_components=n_components, density=density)),
+        ("tree", DecisionTreeClassifier(**tree_params)),
+    ])
+    return BaggingClassifier(
+        estimator=oblique_tree, n_estimators=n_estimators, random_state=random_state, n_jobs=n_jobs
+    )
 
 
 CLASSIFIERS = {
@@ -27,15 +58,31 @@ CLASSIFIERS = {
     "knn": KNeighborsClassifier,
     "decision_tree": DecisionTreeClassifier,
     "random_forest": RandomForestClassifier,
+    "oblique_random_forest": oblique_random_forest,
+    "adaboost": adaboost,
+    "gradient_boosting": GradientBoostingClassifier,
     "hist_gradient_boosting": HistGradientBoostingClassifier,
+    "naive_bayes": GaussianNB,
+    "xgboost": XGBClassifier,
 }
 REGRESSORS = {
     "dummy": DummyRegressor,
     "ridge": Ridge,
+    "decision_tree": DecisionTreeRegressor,
     "random_forest": RandomForestRegressor,
     "hist_gradient_boosting": HistGradientBoostingRegressor,
 }
-STOCHASTIC = {"decision_tree", "random_forest", "hist_gradient_boosting", "logistic_regression"}
+STOCHASTIC = {
+    "adaboost",
+    "decision_tree",
+    "gradient_boosting",
+    "hist_gradient_boosting",
+    "logistic_regression",
+    "oblique_random_forest",
+    "random_forest",
+    "xgboost",
+}
+
 
 class VoteSelector(SelectorMixin, BaseEstimator):
     """
