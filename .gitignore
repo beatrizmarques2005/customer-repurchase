@@ -228,7 +228,9 @@ venv/
 
 # Claude Code
 CLAUDE.md
+
+AGENTS.md
 Guidelines.md
 notas/
-
+notebooks/pessoal.ipynb
 docs/limpeza.md
