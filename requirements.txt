@@ -4,3 +4,9 @@ scikit-learn>=1.5
 PyYAML>=6.0
 optuna>=4.0
 joblib
+scipy
+matplotlib
+plotly
+nbformat>=4.2.0
+seaborn
+ipykernel
