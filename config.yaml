@@ -117,14 +117,15 @@ missing_values:
     prior_std_purchase_value: 0
     days_since_previous_purchase: -1      # sentinel: "no previous purchase"
   rules:
-    prior_std_gap_days:                   # std of gaps needs >= 2 gaps, i.e. >= 3 prior purchases (verify with explain_rule)
+    prior_std_gap_days:
       when: {column: prior_purchase_count, op: "<", value: 3}        # op: < | <= | > | >= | == | != | isna | notna | in
       fill: -1
     island:
       learn_from: commercial_region
       min_rate: 0.99
-      min_count: 5
+      min_count: 1
       fill: Mainland
+      fallback: Mainland
   group_mode:                             # MAR categorical: mode within the group of its top predictor
     commercial_region: {by: commercial_zone}
   model_cols:                             # MAR numeric: model-based imputer fed with the top predictors

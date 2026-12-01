@@ -99,7 +99,7 @@ class MissingValueHandler(BaseEstimator, TransformerMixin):
             rule = spec["rules"][col]
             if "learn_from" in rule:
                 stats = X[col].isna().groupby(X[rule["learn_from"]]).agg(["mean", "size"])
-                keep = stats[(stats["mean"] >= rule.get("min_rate", 0.99)) & (stats["size"] >= rule.get("min_count", 5))]
+                keep = stats[(stats["mean"] >= rule.get("min_rate", 0.99)) & (stats["size"] >= rule.get("min_count", 1))]
                 self.learned_levels_[col] = list(keep.index)
 
         # model-based imputers (IterativeImputer / KNN / RF)
@@ -142,6 +142,9 @@ class MissingValueHandler(BaseEstimator, TransformerMixin):
             rule = spec["rules"][col]
             hit = rule_mask(raw, rule["when"]) if "when" in rule else raw[rule["learn_from"]].isin(self.learned_levels_[col])
             out[col] = out[col].mask(hit & out[col].isna(), rule["fill"])
+            fb = spec["rules"][col].get("fallback")
+            if fb is not None:
+                out[col] = out[col].fillna(fb)
 
         # simple median / mode
         for col, val in self.fill_values_.items():
