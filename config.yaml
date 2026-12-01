@@ -82,9 +82,9 @@ features:
   date_features: [month, day_of_week]
 
 preprocessing:
-  numeric_imputer: median
-  add_missing_indicator: True     # SimpleImputer(add_indicator=True)
-  categorical_imputer: Missing
+  # numeric_imputer: median
+  # add_missing_indicator: True     # SimpleImputer(add_indicator=True)
+  # categorical_imputer: Missing
   encoder: onehot                 # onehot | ordinal | target
   onehot_min_frequency: 10
   rare_min_frequency: 10          # rare-level grouping for ordinal / target encoders
@@ -94,6 +94,48 @@ preprocessing:
     days_since_previous_purchase, prior_total_spend, prior_mean_purchase_value, prior_std_purchase_value,
     prior_min_purchase_value, prior_max_purchase_value, prior_mean_gap_days, prior_std_gap_days,
     spend_30d, spend_90d, spend_180d, spend_365d]
+
+missing_values:
+  enabled: True
+  structural_flag: is_first_purchase
+  flag_cols:                              # <col>_was_missing (0/1), computed before any fill
+    - prior_std_gap_days
+    - island
+    - days_since_previous_purchase
+    - prior_mean_purchase_value
+    - prior_std_purchase_value
+    - prior_mean_gap_days
+  mode_cols: [transport_method, warehouse, payment_type, salesperson]
+  median_cols: [spend_365d]
+  rule_cols: [prior_std_gap_days, island]
+  constant_only_cols: [prior_min_purchase_value, prior_max_purchase_value]
+  constant_and_impute_cols: [days_since_previous_purchase, prior_mean_purchase_value, prior_std_purchase_value]
+  constants:                              # value used for first purchases (no history)
+    prior_min_purchase_value: 0
+    prior_max_purchase_value: 0
+    prior_mean_purchase_value: 0
+    prior_std_purchase_value: 0
+    days_since_previous_purchase: -1      # sentinel: "no previous purchase"
+  rules:
+    prior_std_gap_days:
+      when: {column: prior_purchase_count, op: "<", value: 3}        # op: < | <= | > | >= | == | != | isna | notna | in
+      fill: -1
+    island:
+      learn_from: commercial_region
+      min_rate: 0.99
+      min_count: 1
+      fill: Mainland
+      fallback: Mainland
+  group_mode:                             # MAR categorical: mode within the group of its top predictor
+    commercial_region: {by: commercial_zone}
+  model_cols:                             # MAR numeric: model-based imputer fed with the top predictors
+    prior_mean_gap_days:
+      strategy: iterative                 # iterative | random_forest | knn
+      predictors: [prior_purchase_count, prior_total_spend, purchase_count_365d]
+      max_iter: 10
+      n_estimators: 50                # used when strategy == "random_forest"
+      n_neighbors: 5                  # used when strategy == "knn"
+      clip_min: 0
 
 cv:
   strategy: time

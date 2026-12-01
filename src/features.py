@@ -2,6 +2,7 @@
 import pandas as pd
 
 from src.cleaning import clean
+from src.imputation import missing_flag_names
 
 
 def feature_columns(config: dict) -> tuple[list[str], list[str]]:
@@ -11,7 +12,7 @@ def feature_columns(config: dict) -> tuple[list[str], list[str]]:
     so a config mistake cannot leak the target into the model.
     """
     spec = config["features"]
-    numeric = [*spec["numeric"], *spec["date_features"]]
+    numeric = [*spec["numeric"], *spec["date_features"], *missing_flag_names(config)]
     categorical = spec["categorical"]
     names = [*numeric, *categorical]
     forbidden = set(spec["drop"]) | set(spec.get("redundant", [])) | set(config["columns"].values())

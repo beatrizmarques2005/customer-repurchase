@@ -25,7 +25,7 @@ from sklearn.random_projection import SparseRandomProjection
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from xgboost import XGBClassifier
 
-from src.preprocessing import make_preprocessor
+from src.preprocessing import make_preprocessor, make_missing_handler
 
 
 def adaboost(max_depth: int = 1, **params: Any) -> AdaBoostClassifier:
@@ -154,7 +154,7 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     params = dict(spec["params"])
     if name in STOCHASTIC:
         params.setdefault("random_state", config["seed"])
-    steps = [("prep", make_preprocessor(config))]
+    steps = [("missing", make_missing_handler(config)), ("prep", make_preprocessor(config))]
     sel_cfg = spec.get("selection") or config.get("selection") or {}
     if sel_cfg.get("enabled", False):
         steps.append((
