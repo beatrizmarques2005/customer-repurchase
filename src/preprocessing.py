@@ -26,6 +26,7 @@ from sklearn.preprocessing import (FunctionTransformer, OneHotEncoder, OrdinalEn
 
 from src.cleaning import clean
 from src.features import feature_columns
+from src.imputation import MissingValueHandler
 
 FIRST_PURCHASE_FLAG = "is_first_purchase"
 COHORT_2015_FLAG = "is_2015_cohort"
@@ -261,6 +262,11 @@ class FeatureSelector(_ConfigTransformer):
 # ---------------------------------------------------------------------------
 # 3. Stateful column transformer
 # ---------------------------------------------------------------------------
+def make_missing_handler(config: dict):
+    enabled = (config.get("missing_values") or {}).get("enabled", False)
+    return MissingValueHandler(config) if enabled else "passthrough"
+
+
 def log1p_nonnegative(values: np.ndarray) -> np.ndarray:
     """``log1p`` for skewed, non-negative values; NaN is preserved and negatives are clipped to 0."""
     return np.log1p(np.clip(values, 0, None))
@@ -374,5 +380,6 @@ def build_preprocessing_pipeline(config: dict) -> Pipeline:
         ("clean", RowCleaner(config)),
         ("engineer", FeatureEngineer(config)),
         ("select", FeatureSelector(config)),
+        ("missing", make_missing_handler(config)),
         ("columns", make_preprocessor(config)),
     ])

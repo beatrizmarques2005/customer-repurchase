@@ -18,7 +18,7 @@ from sklearn.pipeline import Pipeline, make_pipeline as sk_make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.tree import DecisionTreeClassifier
 
-from src.preprocessing import make_preprocessor
+from src.preprocessing import make_preprocessor, make_missing_handler
 
 
 CLASSIFIERS = {
@@ -107,7 +107,7 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     params = dict(spec["params"])
     if name in STOCHASTIC:
         params.setdefault("random_state", config["seed"])
-    steps = [("prep", make_preprocessor(config))]
+    steps = [("missing", make_missing_handler(config)), ("prep", make_preprocessor(config))]
     sel_cfg = spec.get("selection") or config.get("selection") or {}
     if sel_cfg.get("enabled", False):
         steps.append((
