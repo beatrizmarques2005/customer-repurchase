@@ -7,7 +7,7 @@ from src.evaluate import splitter
 from src.models import make_pipeline
 
 
-def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series) -> tuple[dict, float]:
+def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series, dates: pd.Series) -> tuple[dict, float]:
     """Search ``tuning.search_spaces.<task>.<model>`` with Optuna and return the best params and CV score.
 
     ``<model>`` is the one set in ``config[task].model``. Each trial is scored by the mean CV value
@@ -18,6 +18,7 @@ def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series) -> tuple[dict, 
     if not search_space:
         raise ValueError(f"No search space for {task} model {model!r}: add it to tuning.search_spaces.{task}")
     scoring = config["cv"][task]["selection_metric"]
+    splits = splitter(config, task, dates)
 
     def objective(trial: optuna.Trial) -> float:
         """Sample one parameter set from the search space and return its mean CV score."""
@@ -33,7 +34,7 @@ def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series) -> tuple[dict, 
             else:
                 raise ValueError(f"Unknown search space type: {kind}")
         pipeline = make_pipeline(config, task).set_params(**params)
-        return cross_val_score(pipeline, x, y, cv=splitter(config, task), scoring=scoring,
+        return cross_val_score(pipeline, x, y, cv=splits, scoring=scoring,
                                error_score="raise", n_jobs=1).mean()
 
     study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=config["seed"]))

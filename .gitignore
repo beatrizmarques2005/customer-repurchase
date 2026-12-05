@@ -221,16 +221,10 @@ __marimo__/
 
 # Project outputs
 models/
-outputs/
-results/
 venv/
 .venv/
 
-# Claude Code
-CLAUDE.md
-
-AGENTS.md
-Guidelines.md
+# Personal
 notas/
 notebooks/pessoal.ipynb
-docs/limpeza.md
+

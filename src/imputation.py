@@ -1,8 +1,9 @@
-"""Config-driven missing-value handling (fit on train fold only)."""
+"""Missing-value handling driven by ``config.missing_values``, fitted on the training fold only."""
 import operator
 
 import numpy as np
 import pandas as pd
+
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.ensemble import RandomForestRegressor
 from sklearn.experimental import enable_iterative_imputer  # noqa: F401
@@ -20,7 +21,7 @@ _OPS = {
 
 
 def missing_flag_names(config: dict) -> list[str]:
-    """Return `<col>_was_missing` names to append to numeric_cols in preprocessor."""
+    """Names of the ``<col>_was_missing`` flags added by ``MissingValueHandler``."""
     config_mv = config.get("missing_values") or {}
     if not config_mv.get("enabled", False):
         return []
@@ -40,7 +41,7 @@ def rule_mask(frame: pd.DataFrame, when: dict) -> pd.Series:
 
 
 def explain_rule(frame: pd.DataFrame, column: str, when: dict) -> dict:
-    """Check in the notebook how well a rule covers missing values of `column`."""
+    """How well a ``when`` rule covers the missing values of ``column`` (used in notebook 02)."""
     when = when.get("when", when)
     missing = frame[column].isna()
     rule = rule_mask(frame, when)
@@ -73,27 +74,33 @@ def _build_imputer(options: dict, seed: int):
     return IterativeImputer(max_iter=options.get("max_iter", 10), random_state=seed)
 
 
+def _first_purchase(X: pd.DataFrame, spec: dict) -> pd.Series:
+    flag = spec.get("structural_flag", "is_first_purchase")
+    if flag not in X:
+        return pd.Series(False, index=X.index)
+    return pd.to_numeric(X[flag], errors="coerce").eq(1)
+
+
 class MissingValueHandler(BaseEstimator, TransformerMixin):
+    """Flags, first-purchase constants, rules, median / mode, group mode and model-based imputation."""
+
     def __init__(self, config: dict) -> None:
         self.config = config
 
     def fit(self, X: pd.DataFrame, y=None) -> "MissingValueHandler":
         spec = self.config.get("missing_values") or {}
         X = pd.DataFrame(X)
-        first = pd.to_numeric(X.get(spec.get("structural_flag", "is_first_purchase"), 0), errors="coerce").eq(1)
+        first = _first_purchase(X, spec)
 
-        # medians and modes
         self.fill_values_ = {c: _median(X[c]) for c in spec.get("median_cols", [])}
         self.fill_values_.update({c: _median(X.loc[~first, c]) for c in spec.get("constant_and_impute_cols", [])})
         self.fill_values_.update({c: _mode(X[c]) for c in spec.get("mode_cols", [])})
 
-        # group modes (e.g. commercial_region by commercial_zone)
         self.group_modes_ = {}
         for col, opts in spec.get("group_mode", {}).items():
             mapping = {lvl: _mode(grp[col]) for lvl, grp in X.groupby(opts["by"]) if _mode(grp[col]) is not None}
             self.group_modes_[col] = {"by": opts["by"], "map": mapping, "default": _mode(X[col])}
 
-        # learned rule levels (e.g. island from commercial_region)
         self.learned_levels_ = {}
         for col in spec.get("rule_cols", []):
             rule = spec["rules"][col]
@@ -102,7 +109,6 @@ class MissingValueHandler(BaseEstimator, TransformerMixin):
                 keep = stats[(stats["mean"] >= rule.get("min_rate", 0.99)) & (stats["size"] >= rule.get("min_count", 1))]
                 self.learned_levels_[col] = list(keep.index)
 
-        # model-based imputers (IterativeImputer / KNN / RF)
         self.models_ = {}
         seed = self.config.get("seed", 42)
         for col, opts in spec.get("model_cols", {}).items():
@@ -124,20 +130,17 @@ class MissingValueHandler(BaseEstimator, TransformerMixin):
         spec = self.config.get("missing_values") or {}
         raw = pd.DataFrame(X).copy()
         out = raw.copy()
-        first = pd.to_numeric(raw.get(spec.get("structural_flag", "is_first_purchase"), 0), errors="coerce").eq(1)
+        first = _first_purchase(raw, spec)
 
-        # missing flags (before any imputation)
         flags = pd.DataFrame(
             {f"{c}{FLAG_SUFFIX}": raw[c].isna().astype("float64") for c in spec.get("flag_cols", [])},
             index=raw.index,
         )
 
-        # first-purchase constants
         constants = spec.get("constants", {})
         for col in [*spec.get("constant_only_cols", []), *spec.get("constant_and_impute_cols", [])]:
             out[col] = out[col].mask(first & out[col].isna(), constants[col])
 
-        # domain rules
         for col in spec.get("rule_cols", []):
             rule = spec["rules"][col]
             hit = rule_mask(raw, rule["when"]) if "when" in rule else raw[rule["learn_from"]].isin(self.learned_levels_[col])
@@ -146,18 +149,15 @@ class MissingValueHandler(BaseEstimator, TransformerMixin):
             if fb is not None:
                 out[col] = out[col].fillna(fb)
 
-        # simple median / mode
         for col, val in self.fill_values_.items():
             if val is not None:
                 out[col] = out[col].fillna(val)
 
-        # group mode
         for col, grp in self.group_modes_.items():
             gap = out[col].isna()
             if gap.any():
                 out.loc[gap, col] = raw.loc[gap, grp["by"]].map(grp["map"]).fillna(grp["default"])
 
-        # model-based imputation
         for col, info in self.models_.items():
             gap = out[col].isna()
             if gap.any():

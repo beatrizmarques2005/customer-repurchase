@@ -6,7 +6,7 @@ Given a customer's purchase, we predict whether they buy again within 90 days ([
 
 ## ⚙️ Setup
 
-Requires Python 3.10+.
+Requires Python 3.11 or later (tested with 3.13).
 
 **macOS / Linux**
 
@@ -40,48 +40,66 @@ pip install -r requirements.txt
 
 ## ▶️ Usage
 
-All choices (paths, cleaning rules, features, preprocessing, CV, models, search spaces, threshold) live in `config.yaml`.
+Every choice (paths, cleaning rules, features, preprocessing, CV, models, search spaces, threshold) is in `config.yaml`. Run the commands in this order from the repository root:
 
 | Command | What it does |
 |---|---|
-| `python main.py train --task classification` | Fits the repurchase classifier, saves `models/classifier.joblib` |
-| `python main.py train --task regression` | Fits the spend regressor on returning customers only, saves `models/regressor.joblib` |
-| `python main.py train --task all` | Both of the above |
-| `python main.py train --task all --tune` | Runs Optuna on the configured search space before the final fit |
-| `python main.py predict` | Loads the saved models and writes `outputs/submission.csv` and `outputs/regression_predictions.csv` |
-| `python main.py client --input purchase.json` | Scores one purchase and prints the repeat probability, decision and expected 90-day spend |
-| `python main.py client customer_id=123 "Total a Pagar=250" ...` | Same, with `key=value` fields |
+| `python main.py compare --task all` | Cross-validates every candidate model, tunes the best `tuning.top_k` and writes `results/<task>_model_comparison.csv` (slow; used to choose `<task>.model`) |
+| `python main.py train --task all` | Trains the classifier and the regressor (returning customers only) and saves them in `models/` |
+| `python main.py train --task all --tune` | Same, with Optuna tuning before the final fit |
+| `python main.py predict` | Writes `outputs/submission.csv` (Kaggle) and `outputs/regression_predictions.csv` (predicted returners) |
+| `python main.py client --input examples/purchase.json` | Scores one purchase: repeat probability, decision and expected 90-day spend |
+| `python main.py client customer_id=258332 purchase_date=2025-03-01 "Total Bruto=300" "Total Liquido=280" "Total a Pagar=344"` | Returning customer: the purchase history is rebuilt from `train.csv` |
+| `python main.py client customer_id=999999 purchase_date=2025-03-01 "Total Bruto=300"` | New customer (first purchase) |
+| `python main.py explain` | SHAP plots and importances of both models in `results/explain/` |
 
-Training writes the cross-validation table (train, validation and gap per metric) to `results/<task>_cv.csv` and a summary to `results/run_report.json`.
+`--task` also accepts `classification` or `regression`. Training writes the CV and holdout scores to `results/<task>_cv.csv` and a summary to `results/run_report.json`.
 
-Spend is 0 whenever the classifier predicts no repurchase. `train.csv` has no `spend_next_90d` column, so until it is provided the regressor trains on a proxy built from later purchases in the training data (`regression.observed_future_90d_proxy_if_missing` in `config.yaml`).
+The spend is predicted only for purchases the classifier says will return (0 otherwise). With `regression.combine: expected_value` it is the probability of returning times the spend predicted for a returning customer.
+
+## 📓 Notebooks
+
+| Notebook | Content |
+|---|---|
+| `01_data_exploration_and_cleaning` | Data exploration, quality issues and cleaning decisions |
+| `02_features_and_preprocessing` | Feature engineering, preprocessing steps, outliers, encoders and the temporal folds |
+| `03_classification_pipeline` | Classification training step by step: CV, threshold, holdout |
+| `04_regression_pipeline` | Regression training step by step, target transformation, coherence with the classifier |
+| `05_prediction_and_client` | Test predictions, client and a check against the terminal pipeline |
+| `06_explainability` | SHAP for both models, `month` ablation and business discussion |
+
+Notebooks 03 and 04 save the models used by 05 and 06.
 
 ## 📁 Repository Structure
 
 ```
 customer-repurchase/
-├── data/
-│   ├── train.csv
-│   ├── test.csv
-│   ├── clientes.csv
-│   └── sample_submission.csv
-├── notebooks/
+├── data/                  # train.csv, test.csv, clientes.csv, sample_submission.csv
+├── examples/purchase.json # client input example
+├── notebooks/             # 01-06
+├── outputs/               # submission.csv (Kaggle) and regression_predictions.csv
+├── results/               # CV tables, model comparisons, SHAP outputs
 ├── src/
-│   ├── data.py            # loading and customer join
-│   ├── cleaning.py        # row-preserving cleaning rules
-│   ├── features.py        # feature building
-│   ├── preprocessing.py   # ColumnTransformer
-│   ├── models.py          # model registries and pipelines
-│   ├── evaluate.py        # cross-validation
-│   ├── tuning.py          # Optuna search
+│   ├── data.py            # loading, customer join, client history
+│   ├── cleaning.py        # validity rules
+│   ├── features.py        # feature columns
+│   ├── preprocessing.py   # feature engineering, outlier clipping, ColumnTransformer
+│   ├── imputation.py      # missing-value handler
+│   ├── missing_values.py  # missing-mechanism diagnostics
+│   ├── models.py          # models, feature selection, pipeline
+│   ├── evaluate.py        # temporal CV, holdout, threshold
+│   ├── tuning.py          # Optuna
+│   ├── compare.py
 │   ├── train.py
 │   ├── predict.py
-│   └── client.py
+│   ├── client.py
+│   └── explain.py
 ├── config.yaml
 ├── main.py
-├── requirements.txt
-└── Guidelines.pdf
+└── requirements.txt
 ```
+
+`models/` is created by `train` (not in git); `outputs/` holds the final predictions.
 
 ## 👥 Team
 

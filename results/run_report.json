@@ -1,0 +1,64 @@
+{
+  "classification": {
+    "rows": 6469,
+    "dev_rows": 5311,
+    "holdout_rows": 970,
+    "tuned": false,
+    "best_params": {},
+    "cv": [
+      {
+        "metric": "f1",
+        "mean_train": 0.7492229634365767,
+        "mean_val": 0.7326423896652057,
+        "gap": 0.01658057377137101,
+        "holdout": 0.7641073080481036
+      },
+      {
+        "metric": "roc_auc",
+        "mean_train": 0.8363388055946412,
+        "mean_val": 0.7824293131550882,
+        "gap": 0.05390949243955301,
+        "holdout": 0.8200167537596234
+      },
+      {
+        "metric": "accuracy",
+        "mean_train": 0.743839519637608,
+        "mean_val": 0.7170621468926555,
+        "gap": 0.02677737274495251,
+        "holdout": 0.7371134020618557
+      }
+    ],
+    "threshold": 0.39,
+    "holdout_f1_at_threshold": 0.7887323943661971
+  },
+  "regression": {
+    "rows": 3425,
+    "dev_rows": 2785,
+    "holdout_rows": 514,
+    "tuned": false,
+    "best_params": {},
+    "cv": [
+      {
+        "metric": "mean_absolute_error",
+        "mean_train": 916.1692598939957,
+        "mean_val": 1248.4289621230384,
+        "gap": 332.2597022290428,
+        "holdout": 1167.5468584746254
+      },
+      {
+        "metric": "root_mean_squared_error",
+        "mean_train": 1433.3708246078052,
+        "mean_val": 2001.0953295512286,
+        "gap": 567.7245049434234,
+        "holdout": 2233.2028908261022
+      },
+      {
+        "metric": "r2",
+        "mean_train": 0.456786209892919,
+        "mean_val": 0.3359245757016728,
+        "gap": 0.12086163419124624,
+        "holdout": 0.49483011605627425
+      }
+    ]
+  }
+}

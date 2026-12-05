@@ -1,9 +1,12 @@
 """Estimator registries, feature selection and scikit-learn pipelines."""
+import warnings
 from typing import Any
 
 import numpy as np
 from scipy import sparse
+
 from sklearn.base import BaseEstimator
+from sklearn.exceptions import ConvergenceWarning
 from sklearn.dummy import DummyClassifier, DummyRegressor
 from sklearn.ensemble import (
     AdaBoostClassifier,
@@ -23,9 +26,9 @@ from sklearn.pipeline import Pipeline, make_pipeline as sk_make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.random_projection import SparseRandomProjection
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
-from xgboost import XGBClassifier
+from xgboost import XGBClassifier, XGBRegressor
 
-from src.preprocessing import make_preprocessor, make_missing_handler
+from src.preprocessing import make_preprocessor, make_missing_handler, OutlierClipper
 
 
 def adaboost(max_depth: int = 1, **params: Any) -> AdaBoostClassifier:
@@ -70,7 +73,9 @@ REGRESSORS = {
     "ridge": Ridge,
     "decision_tree": DecisionTreeRegressor,
     "random_forest": RandomForestRegressor,
+    "gradient_boosting": GradientBoostingRegressor,
     "hist_gradient_boosting": HistGradientBoostingRegressor,
+    "xgboost": XGBRegressor,
 }
 STOCHASTIC = {
     "adaboost",
@@ -85,55 +90,59 @@ STOCHASTIC = {
 
 
 class VoteSelector(SelectorMixin, BaseEstimator):
-    """
-    Keeps features chosen by at least `min_votes` of three models, fitted on training folds only:
-    - Random Forest (above-mean feature importance)
-    - Gradient Boosting (above-mean feature importance)
-    - L1-penalized linear model: LogisticRegression (classification) or Lasso (regression)
+    """Keep the features voted by at least ``min_votes`` of three models fitted on the training fold.
+
+    ``n_probes`` random N(0, 1) columns are appended before fitting. A model votes for a feature when its
+    importance (random forest, gradient boosting) or absolute L1 coefficient (logistic regression for
+    classification, Lasso for regression) is above the highest value reached by a probe.
     """
 
-    def __init__(self, task: str = "classification", min_votes: int = 2, random_state=None):
+    def __init__(self, task: str = "classification", min_votes: int = 2, n_probes: int = 5, random_state=None):
         self.task = task
         self.min_votes = min_votes
+        self.n_probes = n_probes
         self.random_state = random_state
 
     def fit(self, X, y):
-        # GradientBoosting requires dense input if OneHotEncoder produced a sparse matrix
-        X_dense = X.toarray() if sparse.issparse(X) else np.asarray(X)
+        X_dense = X.toarray() if sparse.issparse(X) else np.asarray(X, dtype=float)
+        n_features = X_dense.shape[1]
+        probes = np.random.default_rng(self.random_state).standard_normal((X_dense.shape[0], self.n_probes))
+        X_probe = np.hstack([X_dense, probes])
 
         if self.task == "classification":
             forest = RandomForestClassifier(
                 n_estimators=200, min_samples_leaf=20, random_state=self.random_state, n_jobs=-1
-            ).fit(X_dense, y)
-            booster = GradientBoostingClassifier(random_state=self.random_state).fit(X_dense, y)
+            ).fit(X_probe, y)
+            booster = GradientBoostingClassifier(random_state=self.random_state).fit(X_probe, y)
             l1_model = sk_make_pipeline(
                 StandardScaler(),
-                LogisticRegression(penalty="l1", C=0.05, solver="liblinear", random_state=self.random_state),
-            ).fit(X_dense, y)
+                LogisticRegression(l1_ratio=1.0, C=0.05, solver="liblinear", random_state=self.random_state),
+            ).fit(X_probe, y)
             l1_coefs = np.abs(l1_model[-1].coef_[0])
 
         elif self.task == "regression":
             forest = RandomForestRegressor(
                 n_estimators=200, min_samples_leaf=20, random_state=self.random_state, n_jobs=-1
-            ).fit(X_dense, y)
-            booster = GradientBoostingRegressor(random_state=self.random_state).fit(X_dense, y)
-            l1_model = sk_make_pipeline(
-                StandardScaler(),
-                Lasso(alpha=0.05, max_iter=5000, random_state=self.random_state),
-            ).fit(X_dense, y)
+            ).fit(X_probe, y)
+            booster = GradientBoostingRegressor(random_state=self.random_state).fit(X_probe, y)
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", ConvergenceWarning)
+                l1_model = sk_make_pipeline(
+                    StandardScaler(),
+                    Lasso(alpha=0.05, max_iter=5000, random_state=self.random_state),
+                ).fit(X_probe, y)
             l1_coefs = np.abs(l1_model[-1].coef_)
 
         else:
             raise ValueError(f"Unknown task: {self.task!r}. Expected 'classification' or 'regression'.")
 
-        forest_vote = (forest.feature_importances_ > forest.feature_importances_.mean()).astype(int)
-        booster_vote = (booster.feature_importances_ > booster.feature_importances_.mean()).astype(int)
-        l1_vote = (l1_coefs > 1e-8).astype(int)
+        def vote(scores):
+            return (scores[:n_features] > scores[n_features:].max()).astype(int)
 
-        self.votes_ = forest_vote + booster_vote + l1_vote
+        self.votes_ = vote(forest.feature_importances_) + vote(booster.feature_importances_) + vote(l1_coefs)
         self.support_ = self.votes_ >= self.min_votes
 
-        # Fallback: if zero features pass min_votes (e.g., high alpha/low C), keep top-voted features
+        # If no feature reaches min_votes, keep the most voted ones.
         if not np.any(self.support_):
             self.support_ = self.votes_ >= self.votes_.max()
 
@@ -144,28 +153,25 @@ class VoteSelector(SelectorMixin, BaseEstimator):
 
 
 def make_pipeline(config: dict, task: str) -> Pipeline:
-    """Build the unfitted ``prep -> model`` pipeline for the model named in ``config[task]``.
-    
-    Stochastic models get ``random_state = seed`` unless the config sets one, for reproducibility.
+    """Unfitted pipeline for ``config[task].model``.
+
+    missing -> outliers (optional) -> prep -> select (optional) -> scale (``<task>.scale``) -> model.
     """
     spec = config[task]
     registry = CLASSIFIERS if task == "classification" else REGRESSORS
     name = spec["model"]
-    params = dict(spec["params"])
+    params = dict(spec["params"].get(name, {}))
     if name in STOCHASTIC:
         params.setdefault("random_state", config["seed"])
-    steps = [("missing", make_missing_handler(config)), ("prep", make_preprocessor(config))]
-    sel_cfg = spec.get("selection") or config.get("selection") or {}
+    steps = [("missing", make_missing_handler(config))]
+    if (config.get("outliers") or {}).get("enabled", False):
+        steps.append(("outliers", OutlierClipper(config)))
+    steps.append(("prep", make_preprocessor(config)))
+    sel_cfg = spec.get("selection") or {}
     if sel_cfg.get("enabled", False):
-        steps.append((
-            "select",
-            VoteSelector(
-                task=task,
-                min_votes=sel_cfg.get("min_votes", 2),
-                random_state=config["seed"],
-            ),
-        ))
-
+        steps.append(("select", VoteSelector(task=task, min_votes=sel_cfg.get("min_votes", 2),
+                                             n_probes=sel_cfg.get("n_probes", 5), random_state=config["seed"])))
+    if name in spec.get("scale", []):
+        steps.append(("scale", StandardScaler()))
     steps.append(("model", registry[name](**params)))
     return Pipeline(steps)
-

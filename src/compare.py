@@ -1,0 +1,61 @@
+"""Model assessment: every candidate under the same development CV, then Optuna on the best ones."""
+import copy
+import json
+import time
+from pathlib import Path
+
+import pandas as pd
+
+from src.data import path, purchases
+from src.evaluate import evaluate
+from src.models import make_pipeline
+from src.preprocessing import clean_training_rows
+from src.train import task_data
+from src.tuning import tune
+
+
+def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> None:
+    """Stage 1: cross-validate every ``<task>.candidates`` model with its default ``params``.
+    Stage 2: tune the ``top_k`` best with Optuna and cross-validate them again with the best parameters.
+
+    Everything uses the development rows only (the holdout stays untouched) and the same temporal
+    splits, so the scores are comparable. Writes ``results/<task>_model_comparison.csv``.
+    """
+    frame = clean_training_rows(purchases(config, root, "train"), config)
+    results_dir = path(config, root, "results_dir")
+    results_dir.mkdir(parents=True, exist_ok=True)
+    top_k = top_k or config["tuning"].get("top_k", 3)
+    tasks = ["classification", "regression"] if selected == "all" else [selected]
+    for task in tasks:
+        x, y, dates, dev, _ = task_data(frame, config, task)
+        x_dev, y_dev, dates_dev = x[dev], y[dev], dates[dev]
+        metric = config["cv"][task]["selection_metric"]
+        name_in_table = metric[4:] if metric.startswith("neg_") else metric
+        higher_is_better = not metric.startswith("neg_")
+
+        rows = []
+        for stage, names, tuned in [("default", config[task]["candidates"], False), ("tuned", None, True)]:
+            if tuned:
+                ranked = sorted(rows, key=lambda r: r[name_in_table], reverse=higher_is_better)
+                names = [r["model"] for r in ranked[:top_k]]
+            for name in names:
+                cfg = copy.deepcopy(config)
+                cfg[task]["model"] = name
+                start = time.time()
+                best = {}
+                if tuned:
+                    best, _ = tune(cfg, task, x_dev, y_dev, dates_dev)
+                table = evaluate(make_pipeline(cfg, task).set_params(**best), x_dev, y_dev, cfg, task, dates_dev)
+                row = {"model": name, "stage": stage}
+                row.update(table.set_index("metric")["mean_val"].to_dict())
+                row[f"{name_in_table}_train"] = table.set_index("metric").loc[name_in_table, "mean_train"]
+                row["seconds"] = round(time.time() - start)
+                row["best_params"] = json.dumps(best)
+                rows.append(row)
+                print(f"{task} | {stage:7s} | {name:24s} | {name_in_table} = {row[name_in_table]:.4f}", flush=True)
+
+        comparison = pd.DataFrame(rows).sort_values(name_in_table, ascending=not higher_is_better)
+        comparison.to_csv(results_dir / f"{task}_model_comparison.csv", index=False)
+        winner = comparison.iloc[0]
+        print(f"\n{task}: best = {winner['model']} ({winner['stage']}, {name_in_table} = {winner[name_in_table]:.4f})\n"
+              f"Set {task}.model: {winner['model']} in config.yaml and run `python main.py train --tune`.\n")

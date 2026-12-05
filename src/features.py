@@ -22,10 +22,7 @@ def feature_columns(config: dict) -> tuple[list[str], list[str]]:
 
 
 def make_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
-    """Clean, engineer (flags, cost ratio, date features) and select the configured columns.
-
-    The stateless row-level steps live in ``src.preprocessing``; the import is local to avoid a cycle.
-    """
+    """Clean, engineer and select the configured feature columns (same code for train, test and client)."""
     from src.preprocessing import engineer_features, select_and_type
 
     frame = clean(frame, config)

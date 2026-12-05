@@ -1,3 +1,4 @@
+"""Missing-value mechanism diagnostics used in notebook 01."""
 import numpy as np
 import pandas as pd
 from scipy.stats import chi2_contingency
@@ -36,7 +37,7 @@ def verdict(g, m):
         label, action = "MAR", "model-based imputer that can see the top predictors"
     else:
         label, action = "weak pattern", "median / mode, compare with a model-based imputer"
-    
+
     if informative:
         label, action = label + " + MNAR-suspect", action + " + _was_missing flag"
     return label, action

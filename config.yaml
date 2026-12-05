@@ -7,7 +7,9 @@ paths:
   models_dir: models
   outputs_dir: outputs
   results_dir: results
+
 seed: 42
+
 columns:
   id: ID
   customer_id: customer_id
@@ -16,17 +18,17 @@ columns:
   regression_target: spend_next_90d
 
 clientes:
-  keep: [commercial_region, island, customer_since_year]   # customer_type removed: always empty (nb 01, 3.3)
+  keep: [commercial_region, island, customer_since_year]
 
 cleaning:
   strip_strings: True
-  drop_empty_training_rows: True   # the 65 empty train rows (nb 01, 4.1); applied by clean_training_rows
+  drop_empty_training_rows: True
   validity_rules:
-    prior_mean_purchase_value: {min: 0, max: 1000000}   # 1e9 sentinel and negatives -> NaN (nb 01, 6.1)
+    prior_mean_purchase_value: {min: 0, max: 1000000}   # out of range -> NaN
     spend_365d: {min: 0, max: 1000000}
-    days_since_previous_purchase: {min: 0}              # 16 impossible negative values (-4) in train
+    days_since_previous_purchase: {min: 0}
     prior_mean_gap_days: {min: 0}
-  
+
 features:
   numeric:
     - Total Bruto
@@ -56,9 +58,9 @@ features:
     - purchase_count_365d
     - spend_365d
     - customer_since_year
-    - is_first_purchase   # engineered: prior_purchase_count == 0
-    - is_2015_cohort      # engineered: customer_since_year == 2015
-    - custo_ratio         # engineered: Custo / Total Liquido
+    - is_first_purchase   # engineered features from here on
+    - is_2015_cohort
+    - custo_ratio
     - freq_ratio_30_to_90
     - freq_ratio_90_to_365
     - spend_ratio_90_to_365
@@ -76,29 +78,38 @@ features:
     - avg_line_item_value
     - has_shipping_fee
     - is_multi_invoice
+
   categorical: [payment_type, salesperson, commercial_zone, transport_method, warehouse, document_series, commercial_region, island]
   drop: [ID, random_noise, customer_id, purchase_date, repeat_purchase_90d, spend_next_90d]
-  redundant: [Total a Pagar, Total Liquido]   # Total a Pagar = Total Liquido + Total Imp_ (nb 01, 9.3); kept only for the ratio and the proxy target
+  redundant: [Total a Pagar, Total Liquido]   # Total a Pagar = Total Liquido + Total Imp_
   date_features: [month, day_of_week]
 
 preprocessing:
-  # numeric_imputer: median
-  # add_missing_indicator: True     # SimpleImputer(add_indicator=True)
-  # categorical_imputer: Missing
+  numeric_imputer: median          # mean | median | most_frequent
+  add_missing_indicator: False     # the _was_missing flags come from missing_values
+  categorical_imputer: Missing
   encoder: onehot                 # onehot | ordinal | target
   onehot_min_frequency: 10
-  rare_min_frequency: 10          # rare-level grouping for ordinal / target encoders
+  rare_min_frequency: 10          # ordinal / target encoders only
   scaler: None                    # None | standard | robust
-  log1p: False                    # set True to apply log1p to the skewed columns below
+  log1p: False
   log1p_columns: [Total Bruto, Total Imp_, Total Portes, Total Desc_ Global, Total Desc_ Linha, Custo, N_ Detalhes,
     days_since_previous_purchase, prior_total_spend, prior_mean_purchase_value, prior_std_purchase_value,
     prior_min_purchase_value, prior_max_purchase_value, prior_mean_gap_days, prior_std_gap_days,
     spend_30d, spend_90d, spend_180d, spend_365d]
 
+outliers:
+  enabled: True
+  method: iqr          # iqr | quantile
+  factor: 1.5
+  lower: 0.01          # quantile only
+  upper: 0.99
+  columns: [Total Bruto, Custo, N_ Detalhes, prior_total_spend, spend_365d]
+
 missing_values:
   enabled: True
   structural_flag: is_first_purchase
-  flag_cols:                              # <col>_was_missing (0/1), computed before any fill
+  flag_cols:                              # <col>_was_missing, computed before any fill
     - prior_std_gap_days
     - island
     - days_since_previous_purchase
@@ -110,7 +121,7 @@ missing_values:
   rule_cols: [prior_std_gap_days, island]
   constant_only_cols: [prior_min_purchase_value, prior_max_purchase_value]
   constant_and_impute_cols: [days_since_previous_purchase, prior_mean_purchase_value, prior_std_purchase_value]
-  constants:                              # value used for first purchases (no history)
+  constants:                              # first purchases (no history)
     prior_min_purchase_value: 0
     prior_max_purchase_value: 0
     prior_mean_purchase_value: 0
@@ -118,7 +129,7 @@ missing_values:
     days_since_previous_purchase: -1      # sentinel: "no previous purchase"
   rules:
     prior_std_gap_days:
-      when: {column: prior_purchase_count, op: "<", value: 3}        # op: < | <= | > | >= | == | != | isna | notna | in
+      when: {column: prior_purchase_count, op: "<", value: 3}
       fill: -1
     island:
       learn_from: commercial_region
@@ -126,146 +137,156 @@ missing_values:
       min_count: 1
       fill: Mainland
       fallback: Mainland
-  group_mode:                             # MAR categorical: mode within the group of its top predictor
+  group_mode:
     commercial_region: {by: commercial_zone}
-  model_cols:                             # MAR numeric: model-based imputer fed with the top predictors
+  model_cols:
     prior_mean_gap_days:
       strategy: iterative                 # iterative | random_forest | knn
       predictors: [prior_purchase_count, prior_total_spend, purchase_count_365d]
       max_iter: 10
-      n_estimators: 50                # used when strategy == "random_forest"
-      n_neighbors: 5                  # used when strategy == "knn"
+      n_estimators: 50                # random_forest only
+      n_neighbors: 5                  # knn only
       clip_min: 0
 
 cv:
   strategy: time
   n_splits: 5
-  gap: 200
-  # metrics: reported for every run. selection_metric: one of metrics, the one tuning maximises.
+  gap_days: 90
+  holdout_fraction: 0.15   # last 15% of the purchases, scored once
   classification:
     metrics: [f1, roc_auc, accuracy]
-    selection_metric: f1                          # Kaggle metric
+    selection_metric: f1
   regression:
     metrics: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
     selection_metric: neg_mean_absolute_error
 
-# Optuna search, run with `main.py train --tune`, on the model set in <task>.model and scored on
-# cv.<task>.selection_metric. Keys are Pipeline parameter names (model__<param>).
-# Types: int / float (low, high, log) or categorical (choices).
+# Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
   n_trials: 30
+  top_k: 3                 # compare: number of models tuned in stage 2
   search_spaces:
     classification:
       logistic_regression:
         model__C: {type: float, low: 0.0001, high: 100, log: True}
       knn:
-        model__n_neighbors: {type: int, low: 3, high: 100, log: True}
+        model__n_neighbors: {type: int, low: 5, high: 150, log: True}
         model__weights: {type: categorical, choices: [uniform, distance]}
-      decision_tree:
-        model__max_depth: {type: int, low: 1, high: 20}
-        model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
-        model__criterion: {type: categorical, choices: [gini, entropy]}
-        model__max_features: {type: categorical, choices: ["sqrt", 0.5, 1.0]}
-      random_forest:
-        model__n_estimators: {type: int, low: 50, high: 200}
-        model__max_depth: {type: categorical, choices: [null, 5, 10, 15, 20]}
-        model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
-        model__max_features: {type: categorical, choices: [sqrt, log2, 0.5, 1.0]}
-      oblique_random_forest:
-        # model__n_estimators: # add search space here
-        # model__estimator__project__n_components: # add search space here
-        # model__estimator__project__density: # add search space here
-        # model__estimator__tree__max_depth: # add search space here
-        # model__estimator__tree__min_samples_leaf: # add search space here
-        # model__estimator__tree__max_features: # add search space here
-      adaboost:
-        # model__n_estimators: # add search space here
-        # model__learning_rate: # add search space here
-        # model__estimator__max_depth: # add search space here
-      gradient_boosting:
-        # model__n_estimators: # add search space here
-        # model__learning_rate: # add search space here
-        # model__max_depth: # add search space here
-        # model__min_samples_leaf: # add search space here
-        # model__subsample: # add search space here
-        # model__max_features: # add search space here
       naive_bayes:
-        # model__var_smoothing: # add search space here
-      xgboost:
-        # model__n_estimators: # add search space here
-        # model__learning_rate: # add search space here
-        # model__max_depth: # add search space here
-        # model__min_child_weight: # add search space here
-        # model__subsample: # add search space here
-        # model__colsample_bytree: # add search space here
-        # model__reg_lambda: # add search space here
-        # model__reg_alpha: # add search space here
-        # model__gamma: # add search space here
-        # model__scale_pos_weight: # add search space here
+        model__var_smoothing: {type: float, low: 1.0e-12, high: 1.0e-2, log: True}
+      decision_tree:
+        model__max_depth: {type: int, low: 2, high: 12}
+        model__min_samples_leaf: {type: int, low: 5, high: 200, log: True}
+        model__criterion: {type: categorical, choices: [gini, entropy]}
+      random_forest:
+        model__n_estimators: {type: int, low: 100, high: 400}
+        model__max_depth: {type: categorical, choices: [null, 6, 10, 15]}
+        model__min_samples_leaf: {type: int, low: 5, high: 100, log: True}
+        model__max_features: {type: categorical, choices: [sqrt, 0.3, 0.5]}
+      oblique_random_forest:
+        model__n_estimators: {type: int, low: 100, high: 300}
+        model__estimator__project__n_components: {type: int, low: 5, high: 30}
+        model__estimator__tree__max_depth: {type: int, low: 3, high: 15}
+        model__estimator__tree__min_samples_leaf: {type: int, low: 5, high: 100, log: True}
+      adaboost:
+        model__n_estimators: {type: int, low: 50, high: 400}
+        model__learning_rate: {type: float, low: 0.01, high: 1.0, log: True}
+        model__estimator__max_depth: {type: int, low: 1, high: 4}
+      gradient_boosting:
+        model__n_estimators: {type: int, low: 50, high: 400}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
+        model__max_depth: {type: int, low: 2, high: 5}
+        model__min_samples_leaf: {type: int, low: 10, high: 200, log: True}
+        model__subsample: {type: float, low: 0.6, high: 1.0}
       hist_gradient_boosting:
-        model__max_iter: {type: int, low: 25, high: 500, log: true}
-        model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
-        model__max_leaf_nodes: {type: int, low: 2, high: 63, log: true}
-        model__min_samples_leaf: {type: int, low: 5, high: 200, log: true}
-        model__l2_regularization: {type: float, low: 0.000001, high: 10.0, log: true}
+        model__max_iter: {type: int, low: 50, high: 500, log: True}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
+        model__max_leaf_nodes: {type: int, low: 4, high: 63, log: True}
+        model__min_samples_leaf: {type: int, low: 10, high: 300, log: True}
+        model__l2_regularization: {type: float, low: 1.0e-6, high: 10.0, log: True}
+      xgboost:
+        model__n_estimators: {type: int, low: 100, high: 600}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
+        model__max_depth: {type: int, low: 2, high: 8}
+        model__min_child_weight: {type: float, low: 1, high: 20, log: True}
+        model__subsample: {type: float, low: 0.6, high: 1.0}
+        model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
+        model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
     regression:
       ridge:
         model__alpha: {type: float, low: 0.001, high: 1000, log: True}
       decision_tree:
-        # model__max_depth: # add search space here
-        # model__min_samples_leaf: # add search space here
-        # model__min_samples_split: # add search space here
-        # model__criterion: # add search space here
-        # model__max_features: # add search space here
-        # model__ccp_alpha: # add search space here
+        model__max_depth: {type: int, low: 2, high: 12}
+        model__min_samples_leaf: {type: int, low: 5, high: 200, log: True}
       random_forest:
-        model__n_estimators: {type: int, low: 50, high: 200}
-        model__max_depth: {type: categorical, choices: [null, 5, 10, 15, 20]}
-        model__min_samples_leaf: {type: int, low: 1, high: 200, log: True}
-        model__max_features: {type: categorical, choices: [sqrt, log2, 0.5, 1.0]}
+        model__n_estimators: {type: int, low: 100, high: 400}
+        model__max_depth: {type: categorical, choices: [null, 6, 10, 15]}
+        model__min_samples_leaf: {type: int, low: 5, high: 100, log: True}
+        model__max_features: {type: categorical, choices: [sqrt, 0.3, 0.5, 1.0]}
+      gradient_boosting:
+        model__n_estimators: {type: int, low: 50, high: 400}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
+        model__max_depth: {type: int, low: 2, high: 5}
+        model__min_samples_leaf: {type: int, low: 10, high: 200, log: True}
+        model__subsample: {type: float, low: 0.6, high: 1.0}
+        model__loss: {type: categorical, choices: [squared_error, huber]}
       hist_gradient_boosting:
-        model__max_iter: {type: int, low: 25, high: 500, log: true}
-        model__learning_rate: {type: float, low: 0.01, high: 0.5, log: true}
-        model__max_leaf_nodes: {type: int, low: 2, high: 63, log: true}
-        model__min_samples_leaf: {type: int, low: 5, high: 200, log: true}
-        model__l2_regularization: {type: float, low: 0.000001, high: 10.0, log: true}
-
-selection:
-  enabled: True
-  min_votes: 2
+        model__max_iter: {type: int, low: 50, high: 500, log: True}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
+        model__max_leaf_nodes: {type: int, low: 4, high: 63, log: True}
+        model__min_samples_leaf: {type: int, low: 10, high: 300, log: True}
+        model__l2_regularization: {type: float, low: 1.0e-6, high: 10.0, log: True}
+      xgboost:
+        model__n_estimators: {type: int, low: 100, high: 600}
+        model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
+        model__max_depth: {type: int, low: 2, high: 8}
+        model__min_child_weight: {type: float, low: 1, high: 20, log: True}
+        model__subsample: {type: float, low: 0.6, high: 1.0}
+        model__colsample_bytree: {type: float, low: 0.5, high: 1.0}
+        model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
-  model: hist_gradient_boosting
-  params: {random_state: 42, class_weight: balanced, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
-  # Other models' params, to swap in. class_weight "balanced" weights each class by 1 / its frequency
-  # (GradientBoostingClassifier and GaussianNB have no class_weight; XGBoost's equivalent is
-  # scale_pos_weight = negatives / positives, about 1.2 here).
-  # logistic_regression:    {max_iter: 2000, class_weight: balanced}
-  # decision_tree:          {random_state: 42, class_weight: balanced}
-  # random_forest:          {n_estimators: 200, random_state: 42, n_jobs: -1, class_weight: balanced}
-  # oblique_random_forest:  {n_estimators: 200, n_components: 10, min_samples_leaf: 10, n_jobs: -1}
-  # adaboost:               {n_estimators: 100, max_depth: 1, learning_rate: 0.5}
-  # gradient_boosting:      {n_estimators: 100, max_depth: 3, learning_rate: 0.05}
-  # hist_gradient_boosting: {random_state: 42, class_weight: balanced, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
-  # naive_bayes:            {var_smoothing: 1.0e-9}
-  # xgboost:                {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
+  model: random_forest   # tuned in compare: CV F1 0.735, best ROC-AUC
+  candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
+               adaboost, gradient_boosting, hist_gradient_boosting, xgboost]
+  scale: [logistic_regression, knn, naive_bayes]
+  params:
+    logistic_regression:    {max_iter: 2000, class_weight: balanced}
+    knn:                    {n_neighbors: 25}
+    naive_bayes:            {}
+    decision_tree:          {max_depth: 6, min_samples_leaf: 20, class_weight: balanced}
+    random_forest:          {n_estimators: 198, max_depth: 6, min_samples_leaf: 21, max_features: 0.3, n_jobs: -1, class_weight: balanced}
+    oblique_random_forest:  {n_estimators: 200, n_components: 10, min_samples_leaf: 10, n_jobs: -1}
+    adaboost:               {n_estimators: 100, max_depth: 1, learning_rate: 0.5}
+    gradient_boosting:      {n_estimators: 100, max_depth: 3, learning_rate: 0.05}
+    hist_gradient_boosting: {class_weight: balanced, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+    xgboost:                {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
   selection:
     enabled: True
     min_votes: 2
+    n_probes: 1        # random N(0,1) columns; a vote needs importance above the best probe
 
 regression:
-  model: hist_gradient_boosting
-  params: {random_state: 42, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
-  # Other models' params, to swap in.
-  # ridge:                  {random_state: 42, alpha: 1.0}
-  # decision_tree:          {max_depth: 8, min_samples_leaf: 20}
-  # random_forest:          {n_estimators: 200, random_state: 42, n_jobs: -1}
-  # hist_gradient_boosting: {random_state: 42, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+  model: random_forest   # tuned in compare: CV MAE 1250
+  candidates: [ridge, decision_tree, random_forest, gradient_boosting, hist_gradient_boosting, xgboost]
+  scale: [ridge]
+  combine: expected_value   # expected_value (P(return) x spend) | hurdle
+  params:
+    ridge:                  {alpha: 1.0}
+    decision_tree:          {max_depth: 6, min_samples_leaf: 20}
+    random_forest:          {n_estimators: 200, max_depth: null, min_samples_leaf: 30, max_features: 1.0, n_jobs: -1}
+    gradient_boosting:      {n_estimators: 100, max_depth: 3, learning_rate: 0.05}
+    hist_gradient_boosting: {max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+    xgboost:                {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
   selection:
     enabled: True
     min_votes: 2
-  observed_future_90d_proxy_if_missing: True
-  proxy_purchase_amount_column: Total a Pagar   # raw column, still available before feature selection
-  proxy_horizon_days: 90
-threshold: 0.5
+    n_probes: 5        # random N(0,1) columns; a vote needs importance above the best probe
+
+threshold: auto     # auto (F1-maximising, saved to models/threshold.json) or a number
 submission_output: label
+
+client:
+  history_amount_column: Total a Pagar   # amount summed to rebuild the spend history
+
+explain:
+  max_rows: 500      # sample size for the global SHAP plots
