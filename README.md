@@ -52,10 +52,23 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 | `python main.py client customer_id=258332 purchase_date=2025-03-01 "Total Bruto=300" "Total Liquido=280" "Total a Pagar=344"` | Returning customer: the purchase history is rebuilt from `train.csv` |
 | `python main.py client customer_id=999999 purchase_date=2025-03-01 "Total Bruto=300"` | New customer (first purchase) |
 | `python main.py explain` | SHAP plots and importances of both models in `results/explain/` |
+| `streamlit run app/app.py` | Opens the web app (needs the trained models): prediction, dashboard and about |
 
 `--task` also accepts `classification` or `regression`. Training writes the CV and holdout scores to `results/<task>_cv.csv` and a summary to `results/run_report.json`.
 
 The spend is predicted only for purchases the classifier says will return (0 otherwise). With `regression.combine: expected_value` it is the probability of returning times the spend predicted for a returning customer.
+
+## 🖥️ App
+
+`streamlit run app/app.py` (from the repository root, after `train`) opens the commercial-team interface of *Everything & Then Some* in the browser. The pages are in the sidebar, which also switches between English and Portuguese and between light and dark mode:
+
+| Page | Content |
+|---|---|
+| **Predict** | Enter a purchase (or load a random one from `test.csv`) for a new or returning customer: return probability against the threshold, expected 90-day spend, a recommended action and the SHAP drivers of that prediction |
+| **Dashboard** | *Sales history*: revenue, 90-day repeat rate and customer value with filters (period, region, island, salesperson, payment); *Open purchases*: `test.csv` scored by the models, turned into a downloadable action list |
+| **About** | The business problem, the data, the modelling approach, the holdout scores (read from `results/run_report.json`) and the SHAP importances |
+
+Every prediction goes through `src/` (the same code as `main.py client` and `main.py predict`), so the app and the terminal always agree.
 
 ## 📓 Notebooks
 
@@ -75,6 +88,7 @@ Notebooks 03 and 04 save the models used by 05 and 06.
 ```
 customer-repurchase/
 ├── data/                  # train.csv, test.csv, clientes.csv, sample_submission.csv
+├── app/                   # Streamlit app (app.py, theme, i18n, views/ for the three pages)
 ├── examples/purchase.json # client input example
 ├── notebooks/             # 01-06
 ├── outputs/               # submission.csv (Kaggle) and regression_predictions.csv
