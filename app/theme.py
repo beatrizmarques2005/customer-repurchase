@@ -95,6 +95,16 @@ def apply_page_style() -> None:
 .ets-footer {{ color: {c['muted']}; font-size: .8rem; text-align: center; padding: 1.5rem 0 .5rem 0;
               border-top: 1px solid {c['grid']}; margin-top: 2rem; }}
 [data-testid="stMetricValue"] {{ font-size: 1.8rem; }}
+@media (max-width: 640px) {{
+    .block-container {{ padding-top: 3.6rem; padding-left: 1rem; padding-right: 1rem; }}
+    .ets-head {{ flex-direction: column; align-items: flex-start; gap: .7rem; }}
+    .ets-head img {{ height: 46px; }}
+    .ets-kicker {{ font-size: .68rem; letter-spacing: .12em; }}
+    .ets-q {{ font-size: 1.25rem; }}
+    .ets-band {{ font-size: .82rem; padding: .5rem .8rem; line-height: 1.35; }}
+    .ets-hero {{ font-size: 2rem; }}
+    .ets-section {{ font-size: 1.15rem; }}
+}}
 section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {{ padding: .45rem .6rem; border-radius: 6px; }}
 section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] span {{ font-weight: 600; font-size: 1rem; }}
 section[data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"][aria-current="page"] {{ background: {c['pos_soft']}; }}

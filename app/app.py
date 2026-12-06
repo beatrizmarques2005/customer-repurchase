@@ -9,7 +9,7 @@ import streamlit as st
 HERE = Path(__file__).resolve().parent
 
 st.set_page_config(page_title="Everything & Then Some · Repurchase Intelligence",
-                   page_icon=str(HERE / "assets" / "favicon.png"), layout="wide", initial_sidebar_state="expanded")
+                   page_icon=str(HERE / "assets" / "favicon.png"), layout="wide", initial_sidebar_state="auto")
 
 from i18n import LANGUAGES, tr  # noqa: E402
 from theme import apply_page_style, brand, footer, header, sync_streamlit_theme  # noqa: E402
