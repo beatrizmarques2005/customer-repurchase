@@ -65,25 +65,39 @@ def render() -> None:
         incentivo e quem **priorizar** para retenção e gestão de conta dedicada.
         """))
 
-    c1, c2, c3 = st.columns(3)
-    c1.markdown(_card(tr("1 · Predict", "1 · Previsão"), tr(
-        "<p>Enter a purchase (or load one from the test set). New and returning customers both work: for a returning "
-        "customer the purchase history is rebuilt from the sales records up to that date.</p>",
-        "<p>Introduza uma compra (ou carregue uma do conjunto de teste). Funciona para clientes novos e recorrentes: para "
-        "um cliente recorrente, o histórico é reconstruído a partir dos registos de vendas até essa data.</p>")),
-        unsafe_allow_html=True)
-    c2.markdown(_card("2 · Dashboard", tr(
-        "<p><b>Sales history</b>: revenue, repeat rate and customer value with filters by period, region, island, "
-        "salesperson and payment. <b>Open purchases</b>: the test purchases scored by the models, turned into an action "
-        "list you can download.</p>",
-        "<p><b>Histórico de vendas</b>: receita, taxa de regresso e valor dos clientes com filtros por período, região, "
-        "ilha, vendedor e pagamento. <b>Compras em aberto</b>: as compras de teste avaliadas pelos modelos, transformadas "
-        "numa lista de ações que pode descarregar.</p>")), unsafe_allow_html=True)
-    c3.markdown(_card(tr("3 · About", "3 · Sobre"), tr(
-        "<p>The data, the modelling approach, the validation results and what drives the predictions. Every number on "
-        "this page is read from the files the pipeline writes.</p>",
-        "<p>Os dados, a abordagem de modelação, os resultados da validação e o que determina as previsões. Todos os "
-        "números desta página são lidos dos ficheiros que o pipeline escreve.</p>")), unsafe_allow_html=True)
+    cards = [
+        (tr("Predict", "Previsão"), tr(
+            "Enter a purchase and get both answers, the reasons behind them, a spend range, a what-if simulator and a "
+            "one-page PDF for the account manager.",
+            "Introduza uma compra e obtenha as duas respostas, as razões, um intervalo de gasto, um simulador de cenários "
+            "e um PDF de uma página para o gestor de conta.")),
+        ("Dashboard", tr(
+            "Sales history with filters, the open purchases turned into an action list, and a campaign planner that "
+            "weighs contact cost against recovered margin.",
+            "Histórico de vendas com filtros, as compras em aberto transformadas numa lista de ações e um planeador de "
+            "campanhas que compara o custo de contacto com a margem recuperada.")),
+        (tr("Customer", "Cliente"), tr(
+            "One customer's story: purchases over time, buying rhythm, and how the model's past forecasts compared with "
+            "what really happened.",
+            "A história de um cliente: compras ao longo do tempo, ritmo de compra e como as previsões passadas do modelo "
+            "se compararam com o que aconteceu.")),
+        (tr("Batch scoring", "Avaliação em lote"), tr(
+            "Upload a CSV of purchases and download the scored list with the recommended action for each.",
+            "Carregue um CSV de compras e descarregue a lista avaliada com a ação recomendada para cada uma.")),
+        (tr("Model quality", "Qualidade do modelo"), tr(
+            "How the models do on purchases they never saw: threshold trade-off, confusion matrix, calibration, spend "
+            "errors and where the model is weaker.",
+            "Como os modelos se saem em compras que nunca viram: compromisso do limiar, matriz de confusão, calibração, "
+            "erros de gasto e onde o modelo é mais fraco.")),
+        (tr("About", "Sobre"), tr(
+            "The data, the approach, the validation results, what drives the predictions and the model card. Every "
+            "number is read from the files the pipeline writes.",
+            "Os dados, a abordagem, os resultados da validação, o que determina as previsões e a ficha do modelo. Todos "
+            "os números são lidos dos ficheiros que o pipeline escreve.")),
+    ]
+    for start in range(0, len(cards), 3):
+        for column, (number, (title, body)) in zip(st.columns(3), enumerate(cards[start:start + 3], start + 1)):
+            column.markdown(_card(f"{number} · {title}", f"<p>{body}</p>"), unsafe_allow_html=True)
 
     section(tr("The data", "Os dados"))
     d1, d2, d3, d4 = st.columns(4)
@@ -243,6 +257,8 @@ def render() -> None:
           pode mudar no `config.yaml` para favorecer mais ou menos contactos.
         """))
 
+    _model_card(report, cfg, train)
+
     section(tr("Developers", "Desenvolvedores"))
     details = [
         (tr("University", "Universidade"), "NOVA Information Management School (NOVA IMS)"),
@@ -256,3 +272,37 @@ def render() -> None:
                   ("Laura Bernhard", "20231606"), ("Diogo Gaspar", "20260662")]
     st.markdown("  \n".join(f"**{label}:** {value}" for label, value in details))
     st.markdown("\n".join(f"- {name} · {number}" for name, number in developers))
+
+
+def _model_card(report: dict, cfg: dict, train) -> None:
+    """Short, factual sheet of the deployed models (date, algorithms, data, threshold, holdout scores)."""
+    section(tr("Model card", "Ficha do modelo"))
+    if not da.models_ready():
+        st.caption(tr("No trained models in `models/`.", "Não há modelos treinados em `models/`."))
+        return
+    info = da.model_card()
+    f1 = report.get("classification", {}).get("holdout_f1_at_threshold") or _metric(report, "classification", "f1")
+    auc = _metric(report, "classification", "roc_auc")
+    mae = _metric(report, "regression", "mean_absolute_error")
+    period = f"{train['purchase_date'].min():%d/%m/%Y} – {train['purchase_date'].max():%d/%m/%Y}"
+    rows = [
+        (tr("Trained on", "Treinado em"), f"{info['trained']:%d/%m/%Y %H:%M}"),
+        (tr("Will they return?", "Vão voltar?"), tr(f"{_model(cfg['classification']['model'])} classifier",
+                                                    f"classificador {_model(cfg['classification']['model'])}")),
+        (tr("How much will they spend?", "Quanto vão gastar?"), tr(f"{_model(cfg['regression']['model'])} regressor",
+                                                                   f"regressor {_model(cfg['regression']['model'])}")),
+        (tr("Training data", "Dados de treino"), tr(f"{len(train):,} purchases · {period}".replace(",", " "),
+                                                    f"{len(train):,} compras · {period}".replace(",", " "))),
+        (tr("Decision threshold", "Limiar de decisão"), f"{da.threshold():.2f}"),
+        (tr("Holdout scores", "Resultados no holdout"),
+         " · ".join(part for part in [tr(f"F1 {f1:.3f} (at the threshold)", f"F1 {f1:.3f} (no limiar)") if f1 else "", f"ROC-AUC {auc:.3f}" if auc else "",
+                                      f"MAE €{mae:,.0f}" if mae else ""] if part)),
+        (tr("Intended use", "Uso previsto"), tr("Ranking and prioritising customers after a purchase; not credit or pricing decisions.",
+                                                "Ordenar e priorizar clientes após uma compra; não para decisões de crédito ou preço.")),
+    ]
+    st.markdown("  \n".join(f"**{label}:** {value}" for label, value in rows))
+    if info["newer"]:
+        st.warning(tr(f"Changed since the models were trained: {', '.join(info['newer'])}. Retrain with "
+                      "`python main.py train --task all`.",
+                      f"Alterado desde o treino dos modelos: {', '.join(info['newer'])}. Treine de novo com "
+                      "`python main.py train --task all`."), icon=":material/update:")

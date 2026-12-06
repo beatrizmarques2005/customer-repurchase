@@ -15,4 +15,7 @@ def tr(english: str, portuguese: str) -> str:
 
 def date(value) -> str:
     """Short date: '03 Feb 2025' in English, '03/02/2025' in Portuguese."""
+    import pandas as pd
+
+    value = pd.Timestamp(value)
     return value.strftime("%d/%m/%Y") if lang() == "PT" else value.strftime("%d %b %Y")

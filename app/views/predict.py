@@ -167,28 +167,150 @@ def _action(probability: float, decision: int, spend: float, earlier: pd.DataFra
                "Baixa probabilidade de voltar e pouco valor em jogo: incluir apenas em campanhas automáticas."))
 
 
-def _drivers_chart(frame: pd.DataFrame) -> None:
+def _drivers_chart(table: pd.DataFrame, base: float, kind: str) -> None:
+    """Horizontal SHAP bars: percentage points of probability (kind 'probability') or euros of spend ('spend')."""
     c = C()
-    table, base = da.drivers(frame)
     table = table.iloc[::-1]
-    colours = [c["pos"] if v > 0 else c["neg"] for v in table["shap"]]
+    scale, unit = (100, " pp") if kind == "probability" else (1, " €")
+    effect = table["shap"] * scale
+    colours = [c["pos"] if v > 0 else c["neg"] for v in effect]
     values = [f"{v:,.2f}".rstrip("0").rstrip(".") for v in table["value"]]
+    labels = [f"{v:+.1f} pp" if kind == "probability" else f"{'+' if v > 0 else '−'}€{abs(v):,.0f}".replace(",", " ")
+              for v in effect]
     fig = go.Figure(go.Bar(
-        x=table["shap"] * 100, y=table["label"], orientation="h", marker=dict(color=colours, cornerradius=4),
-        customdata=np.column_stack([values]), text=[f"{v:+.1f} pp" for v in table["shap"] * 100],
+        x=effect, y=table["label"], orientation="h", marker=dict(color=colours, cornerradius=4),
+        customdata=np.column_stack([values, labels]), text=labels,
         textposition="outside", textfont=dict(color=c["ink"], size=11.5), cliponaxis=False,
         hovertemplate="<b>%{y}</b><br>" + tr("value", "valor") + ": %{customdata[0]}<br>" +
-                      tr("effect", "efeito") + ": %{x:+.1f} pp<extra></extra>",
+                      tr("effect", "efeito") + ": %{customdata[1]}<extra></extra>",
     ))
     fig.add_vline(x=0, line=dict(color=c["muted"], width=1))
     style(fig, height=340)
-    reach = float(table["shap"].abs().max() * 100) * 1.9
-    fig.update_xaxes(range=[-reach, reach], ticksuffix=" pp")
-    st.plotly_chart(fig, theme=None, config={"displayModeBar": False})
-    st.caption(tr(f"SHAP values of the classifier for this purchase. Starting point: the average probability ({base:.0%}); "
-                  "orange pushes towards returning, blue away from it (pp = percentage points).",
-                  f"Valores SHAP do classificador para esta compra. Ponto de partida: a probabilidade média ({base:.0%}); "
-                  "o laranja aproxima do regresso, o azul afasta (pp = pontos percentuais)."))
+    reach = float(effect.abs().max()) * 1.9
+    fig.update_xaxes(range=[-reach, reach], ticksuffix=unit if kind == "probability" else "",
+                     tickprefix="" if kind == "probability" else "€", tickformat="" if kind == "probability" else "~s")
+    st.plotly_chart(fig, theme=None, config={"displayModeBar": False}, key=f"drivers_{kind}")
+    if kind == "probability":
+        st.caption(tr(f"SHAP values of the classifier for this purchase. Starting point: the average probability ({base:.0%}); "
+                      "orange pushes towards returning, blue away from it (pp = percentage points).",
+                      f"Valores SHAP do classificador para esta compra. Ponto de partida: a probabilidade média ({base:.0%}); "
+                      "o laranja aproxima do regresso, o azul afasta (pp = pontos percentuais)."))
+    else:
+        st.caption(tr(f"SHAP values of the regressor: what moved the spend predicted if they return. Starting point: the "
+                      f"average returner ({eur(base)}); orange raises the spend, blue lowers it.",
+                      f"Valores SHAP do regressor: o que mexeu no gasto previsto se voltar. Ponto de partida: o cliente "
+                      f"médio que volta ({eur(base)}); o laranja aumenta o gasto, o azul diminui."))
+
+
+def _customer_text(customer_id: str, purchase_date: str) -> str:
+    """Short description of the customer for the PDF."""
+    history = da.history_of(customer_id)
+    earlier = history[history["purchase_date"] < pd.Timestamp(purchase_date)]
+    if earlier.empty:
+        return tr("New customer: first purchase in the sales history.", "Cliente novo: primeira compra no histórico de vendas.")
+    return tr(f"Returning customer: {len(earlier)} earlier purchases, lifetime value {eur(earlier['Total a Pagar'].sum())}, "
+              f"last purchase {date(earlier['purchase_date'].iloc[-1])}, came back within 90 days after "
+              f"{earlier['repeat_purchase_90d'].mean():.0%} of their purchases.",
+              f"Cliente recorrente: {len(earlier)} compras anteriores, valor acumulado {eur(earlier['Total a Pagar'].sum())}, "
+              f"última compra {date(earlier['purchase_date'].iloc[-1])}, voltou em 90 dias após "
+              f"{earlier['repeat_purchase_90d'].mean():.0%} das suas compras.")
+
+
+# ---------------------------------------------------------------- what-if simulator
+
+def _levers(frame: pd.DataFrame) -> dict:
+    """Levers the commercial team can change, with the values to try."""
+    levers = {
+        "discount": (tr("Line discount (% of gross)", "Desconto de linha (% do bruto)"), np.round(np.arange(0, 0.51, 0.025), 3)),
+        "gross": (tr("Order value (gross, €)", "Valor da encomenda (bruto, €)"), np.unique(np.round(np.geomspace(50, 10000, 25), -1))),
+        "lines": (tr("Lines in the order", "Linhas da encomenda"), np.arange(1, 61, 3)),
+    }
+    if pd.to_numeric(frame["prior_purchase_count"], errors="coerce").fillna(0).iloc[0] > 0:
+        levers["days"] = (tr("Days since the previous purchase", "Dias desde a compra anterior"), np.arange(1, 366, 14))
+    return levers
+
+
+def _variants(frame: pd.DataFrame, lever: str, values: np.ndarray) -> pd.DataFrame:
+    """Copies of the purchase with one lever changed; money fields stay consistent with each other."""
+    base = frame.iloc[0]
+    rows = pd.concat([frame] * len(values), ignore_index=True)
+    gross = pd.Series(float(base["Total Bruto"]), index=rows.index)
+    discount = pd.Series(float(base["Total Desc_ Linha"]), index=rows.index)
+    vat = float(base["Total Imp_"]) / float(base["Total Liquido"]) if float(base["Total Liquido"]) > 0 else 0.23
+    if lever == "discount":
+        discount = gross * values
+    elif lever == "gross":
+        share = discount / gross.replace(0, np.nan)
+        gross = pd.Series(values, index=rows.index, dtype=float)
+        discount = (gross * share).fillna(0)
+    elif lever == "lines":
+        rows["N_ Detalhes"] = values
+    elif lever == "days":
+        rows["days_since_previous_purchase"] = values
+    if lever in ("discount", "gross"):
+        net = (gross - discount - float(base["Total Desc_ Global"])).clip(lower=0)
+        ratio = float(base["Custo"]) / float(base["Total Liquido"]) if pd.notna(base["Custo"]) and float(base["Total Liquido"]) > 0 else np.nan
+        rows["Total Bruto"], rows["Total Desc_ Linha"], rows["Total Liquido"] = gross, discount, net
+        rows["Total Imp_"], rows["Total a Pagar"] = net * vat, net * (1 + vat)
+        rows["Custo"] = net * ratio
+    return da.score(rows).assign(lever=values)
+
+
+def _current_value(frame: pd.DataFrame, lever: str) -> float:
+    row = frame.iloc[0]
+    return {"discount": float(row["Total Desc_ Linha"]) / float(row["Total Bruto"]) if float(row["Total Bruto"]) else 0.0,
+            "gross": float(row["Total Bruto"]), "lines": float(row["N_ Detalhes"]),
+            "days": float(pd.to_numeric(row.get("days_since_previous_purchase"), errors="coerce"))}[lever]
+
+
+def _what_if(result: dict, cut: float) -> None:
+    c = C()
+    frame = result["frame"]
+    section(tr("What if…?", "E se…?"))
+    st.caption(tr("Change one lever of this purchase and see how the forecast responds; everything else stays as it is. "
+                  "The model learnt associations, not causes: use it to explore, not as a promise.",
+                  "Mude uma alavanca desta compra e veja como a previsão responde; tudo o resto fica igual. O modelo aprendeu "
+                  "associações, não causas: use-o para explorar, não como promessa."))
+    levers = _levers(frame)
+    if st.session_state.get("whatif_lever") not in levers:   # e.g. 'days' chosen before, now a new customer
+        st.session_state["whatif_lever"] = "discount"
+    lever = st.segmented_control(tr("Lever", "Alavanca"), list(levers), format_func=lambda k: levers[k][0],
+                                 required=True, key="whatif_lever")
+    label, values = levers[lever]
+    curve = _variants(frame, lever, values)
+    now = _current_value(frame, lever)
+    probability, _, spend = result["out"]
+    x_format = ".0%" if lever == "discount" else ""
+    left, right = st.columns(2)
+    for column, key, title, y_format in [
+        (left, "probability", tr("Return probability", "Probabilidade de voltar"), ".0%"),
+        (right, "expected_spend", tr("Expected 90-day spend", "Gasto esperado a 90 dias"), "€"),
+    ]:
+        with column:
+            fig = go.Figure(go.Scatter(x=curve["lever"], y=curve[key], mode="lines+markers", line=dict(color=c["pos"], width=2),
+                                       marker=dict(size=6), name=title,
+                                       hovertemplate=label + " %{x" + (":.0%" if lever == "discount" else ":,.0f") + "}<br>" + title
+                                                     + (" %{y:.0%}" if key == "probability" else " €%{y:,.0f}") + "<extra></extra>"))
+            current = probability if key == "probability" else spend
+            if pd.notna(now):
+                fig.add_trace(go.Scatter(x=[now], y=[current], mode="markers", name=tr("This purchase", "Esta compra"),
+                                         marker=dict(size=13, color=c["bg"], line=dict(color=c["ink"], width=2.5)),
+                                         hovertemplate=tr("This purchase", "Esta compra") + "<extra></extra>"))
+            if key == "probability":
+                fig.add_hline(y=cut, line=dict(color=c["muted"], width=1, dash="dot"),
+                              annotation=dict(text=tr("threshold", "limiar"), font=dict(size=11, color=c["muted"])),
+                              annotation_position="top left")
+                fig.update_yaxes(tickformat=".0%", range=[0, 1.02])
+            else:
+                fig.update_yaxes(tickprefix="€", tickformat="~s", rangemode="tozero")
+            style(fig, height=320, title=title)
+            fig.update_layout(showlegend=False)
+            fig.update_xaxes(tickformat=x_format, type="log" if lever == "gross" else "linear",
+                             title=dict(text=label, font=dict(size=11.5, color=c["muted"])))
+            st.plotly_chart(fig, theme=None, config={"displayModeBar": False}, key=f"whatif_{key}")
+    st.caption(tr("The ring marks this purchase as entered. The expected spend is €0 wherever the probability is below the "
+                  "threshold.", "O anel marca esta compra tal como foi introduzida. O gasto esperado é €0 sempre que a "
+                  "probabilidade fica abaixo do limiar."))
 
 
 def render() -> None:
@@ -271,12 +393,14 @@ def render() -> None:
                        "Preencha a compra e carregue em **Prever**. Ou carregue em *Compra de teste aleatória* para usar "
                        "uma compra real do test.csv."))
             return
-        if _signature(result["inputs"]) != _signature(purchase):
+        stale = _signature(result["inputs"]) != _signature(purchase)
+        if stale:
             st.warning(tr("The inputs changed since this forecast. Press **Predict** to update it.",
                           "Os dados mudaram desde esta previsão. Carregue em **Prever** para a atualizar."))
         probability, decision, spend = result["out"]
         earlier = da.history_of(result["inputs"]["customer_id"])
         earlier = earlier[earlier["purchase_date"] < pd.Timestamp(result["inputs"]["purchase_date"])]
+        low, high = da.spend_range(result["frame"])
 
         k1, k2 = st.columns(2)
         with k1:
@@ -286,15 +410,20 @@ def render() -> None:
                         f'<div class="ets-hero">{probability:.0%}</div>{_meter(probability, cut)}'
                         f'<div style="margin-top:.5rem">{pill}</div></div>', unsafe_allow_html=True)
         with k2:
+            spread = tr(f"If they return, most likely between <b>{eur(low)}</b> and <b>{eur(high)}</b> "
+                        "(10th–90th percentile of the forest's trees).",
+                        f"Se voltar, muito provavelmente entre <b>{eur(low)}</b> e <b>{eur(high)}</b> "
+                        "(percentis 10–90 das árvores da floresta).")
             if decision:
                 if_returns = eur(spend / probability) if probability else "—"
                 body = (f'<div class="ets-hero">{eur(spend)}</div><div class="ets-sub" style="margin-top:.6rem">'
                         + tr(f"Expected value: probability × spend predicted if they return ({if_returns}).",
-                             f"Valor esperado: probabilidade × gasto previsto se voltar ({if_returns}).") + "</div>")
+                             f"Valor esperado: probabilidade × gasto previsto se voltar ({if_returns}).") + f"<br>{spread}</div>")
             else:
                 body = ('<div class="ets-hero off">€0</div><div class="ets-sub" style="margin-top:.6rem">'
                         + tr("No spend is forecast below the threshold, so both answers stay coherent.",
-                             "Abaixo do limiar não se prevê gasto, para que as duas respostas sejam coerentes.") + "</div>")
+                             "Abaixo do limiar não se prevê gasto, para que as duas respostas sejam coerentes.")
+                        + f"<br>{tr('At stake if won back', 'Em jogo se for recuperado')}: {eur(low)} – {eur(high)}.</div>")
             st.markdown(f'<div class="ets-card"><div class="ets-label">{tr("Expected spend · 90 days", "Gasto esperado · 90 dias")}'
                         f'</div>{body}</div>', unsafe_allow_html=True)
 
@@ -303,9 +432,29 @@ def render() -> None:
                     f'{tr("Recommended action", "Ação recomendada")}</div><b style="font-size:1.1rem">{title}</b><br>{text}</div>',
                     unsafe_allow_html=True)
 
-        st.markdown(f'<div class="ets-label" style="margin-top:1.2rem">{tr("Why this probability?", "Porquê esta probabilidade?")}</div>',
-                    unsafe_allow_html=True)
-        _drivers_chart(result["frame"])
+        prob_table, prob_base = da.drivers(result["frame"])
+        sentence = da.summary(prob_table, probability, decision)
+        st.markdown(f'<div class="ets-label" style="margin-top:1.2rem">{tr("In one sentence", "Numa frase")}</div>'
+                    f'<div style="margin-top:.2rem">{sentence}</div>', unsafe_allow_html=True)
 
-        with st.expander(tr("Raw output (same JSON as `python main.py client`)", "Resultado bruto (o mesmo JSON de `python main.py client`)")):
+        why_return, why_spend = st.tabs([tr("Why this probability?", "Porquê esta probabilidade?"),
+                                         tr("Why this spend?", "Porquê este gasto?")])
+        with why_return:
+            _drivers_chart(prob_table, prob_base, "probability")
+        with why_spend:
+            spend_table, spend_base = da.spend_drivers(result["frame"])
+            _drivers_chart(spend_table, spend_base, "spend")
+
+        from report import forecast_pdf
+        pdf = forecast_pdf(result["inputs"], _customer_text(result["inputs"]["customer_id"], result["inputs"]["purchase_date"]),
+                           probability, decision, spend, (low, high), (title, text), sentence, prob_table)
+        d1, d2 = st.columns(2)
+        d1.download_button(tr("Download one-page PDF", "Descarregar PDF de uma página"), pdf,
+                           f"forecast_{result['inputs']['customer_id']}.pdf", "application/pdf",
+                           icon=":material/picture_as_pdf:", width="stretch")
+        with d2.popover(tr("Raw output (JSON)", "Resultado bruto (JSON)"), width="stretch"):
+            st.caption(tr("Same JSON as `python main.py client`.", "O mesmo JSON de `python main.py client`."))
             st.json({"repeat_probability": probability, "repeat_decision": decision, "expected_90d_spend": spend})
+
+    if not stale:
+        _what_if(result, cut)

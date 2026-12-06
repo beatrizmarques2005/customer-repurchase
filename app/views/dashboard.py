@@ -1,4 +1,5 @@
 """Dashboard page: the customer base with filters (sales history) and the scored open purchases (action list)."""
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
@@ -15,6 +16,10 @@ def eur(value: float) -> str:
         return f"€{value / 1e6:.2f} M"
     if abs(value) >= 1e4:
         return f"€{value / 1e3:.0f} k"
+    return f"€{value:,.0f}".replace(",", " ")
+
+
+def full_eur(value: float) -> str:
     return f"€{value:,.0f}".replace(",", " ")
 
 
@@ -208,17 +213,7 @@ def _history() -> None:
 
 def _actions() -> dict:
     """Action id -> (label, definition)."""
-    return {
-        "priority": (tr("Priority account", "Conta prioritária"),
-                     tr("Predicted to return with an expected spend in the top 25% of returners",
-                        "Previsto voltar, com gasto esperado nos 25% mais altos de quem volta")),
-        "keep": (tr("Keep warm", "Manter próximo"), tr("Predicted to return", "Previsto voltar")),
-        "winback": (tr("Win-back", "Recuperar"),
-                    tr("Predicted not to return, but close to the threshold or with a lifetime value ≥ €5 000",
-                       "Previsto não voltar, mas perto do limiar ou com valor acumulado ≥ €5 000")),
-        "low": (tr("Low touch", "Contacto mínimo"), tr("Predicted not to return, little at stake",
-                                                        "Previsto não voltar, pouco em jogo")),
-    }
+    return {a: (da.action_label(a), da.action_help(a)) for a in da.ACTION_IDS}
 
 
 def _scored() -> None:
@@ -228,15 +223,8 @@ def _scored() -> None:
         return
     c = C()
     actions = _actions()
-    frame = da.scored_test()
+    frame = da.scored_test_actions()
     cut = da.threshold()
-    top = da.spend_quantiles()[0.75]
-    lifetime = frame["prior_total_spend"].fillna(0) + frame["Total a Pagar"].fillna(0)
-    frame = frame.assign(lifetime=lifetime, action_id="low")
-    frame.loc[(frame["decision"] == 0) & ((frame["probability"] >= cut - 0.15) | (lifetime >= 5000)), "action_id"] = "winback"
-    frame.loc[frame["decision"] == 1, "action_id"] = "keep"
-    frame.loc[(frame["decision"] == 1) & (frame["expected_spend"] >= top), "action_id"] = "priority"
-    frame["action"] = frame["action_id"].map(lambda a: actions[a][0])
 
     st.caption(tr(f"The {len(frame)} purchases of test.csv, scored by the saved models exactly as `python main.py predict` "
                   "does. Each row is a purchase after the training period; the question is what happens in the next 90 days.",
@@ -308,12 +296,107 @@ def _scored() -> None:
                        export.to_csv(index=False).encode("utf-8"), "action_list.csv", "text/csv", icon=":material/download:")
 
 
+def _planner() -> None:
+    """Win-back campaign planner: who to contact, at what cost, for what return (assumptions are editable)."""
+    if not da.models_ready():
+        st.error(tr("No trained models in `models/`. Run `python main.py train --task all` first.",
+                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all`."))
+        return
+    c = C()
+    hold = da.holdout()["classification"]
+    open_purchases = da.scored_test()
+    train = da.train()
+    returned = train.loc[train["repeat_purchase_90d"] == 1, "spend_next_90d"]
+    net = (train["Total Liquido"] - train["Custo"]).sum() / train["Total Liquido"].sum()
+
+    st.markdown(tr(
+        "Plan a **win-back campaign**: every purchase whose return probability is below the campaign cut gets an "
+        "incentive. The curve is computed on the **holdout** (recent purchases the model never saw, whose outcome is "
+        "known), then applied to the open purchases. Change the assumptions to match the commercial team's numbers.",
+        "Planeie uma **campanha de recuperação**: cada compra com probabilidade de voltar abaixo do corte da campanha "
+        "recebe um incentivo. A curva é calculada no **holdout** (compras recentes que o modelo nunca viu, cujo desfecho é "
+        "conhecido) e depois aplicada às compras em aberto. Ajuste os pressupostos aos números da equipa comercial."))
+    a1, a2, a3, a4 = st.columns(4)
+    cost = a1.number_input(tr("Cost per contact (€)", "Custo por contacto (€)"), min_value=0.0, value=15.0, step=5.0)
+    success = a2.slider(tr("Incentive success rate", "Taxa de sucesso do incentivo"), 0.0, 1.0, 0.2, 0.05,
+                        format="%.2f", help=tr("Share of customers who would not have returned and come back thanks to "
+                                               "the incentive.", "Parte dos clientes que não voltariam e voltam graças ao incentivo."))
+    margin = a3.slider(tr("Gross margin", "Margem bruta"), 0.0, 1.0, float(round(net, 2)), 0.05, format="%.2f",
+                       help=tr("Default: the historical margin, 1 − cost / net value.",
+                               "Por defeito: a margem histórica, 1 − custo / valor líquido."))
+    value = a4.number_input(tr("90-day spend of a recovered customer (€)", "Gasto a 90 dias de um cliente recuperado (€)"),
+                            min_value=0.0, value=float(round(returned.median(), -1)), step=50.0,
+                            help=tr("Default: the median 90-day spend of customers who came back.",
+                                    "Por defeito: a mediana do gasto a 90 dias de quem voltou."))
+
+    grid = np.round(np.arange(0.05, 0.96, 0.01), 2)
+    lost = (hold["y"] == 0).to_numpy()
+    open_probability = open_purchases["probability"].to_numpy()
+    rows = []
+    for t in grid:
+        contacted = hold["probability"].to_numpy() < t
+        precision = (contacted & lost).sum() / max(contacted.sum(), 1)   # contacted purchases that would be lost
+        contacts = int((open_probability < t).sum())
+        rows.append({"t": t, "precision": precision, "contacts": contacts,
+                     "net": contacts * precision * success * value * margin - contacts * cost})
+    curve = pd.DataFrame(rows)
+    best = curve.loc[curve["net"].idxmax()]
+    chosen = st.slider(tr("Campaign cut: contact purchases with a return probability below", "Corte da campanha: contactar "
+                          "compras com probabilidade de voltar abaixo de"), 0.05, 0.95, float(da.threshold()), 0.01,
+                       format="%.2f")
+    at = curve.iloc[(curve["t"] - chosen).abs().argmin()]
+
+    left, right = st.columns([1.3, 1])
+    with left:
+        fig = go.Figure(go.Scatter(x=curve["t"], y=curve["net"], mode="lines",
+                                   line=dict(color=c["pos"], width=2),
+                                   hovertemplate=tr("cut", "corte") + " %{x:.0%}<br>" + tr("net value", "valor líquido")
+                                                 + " €%{y:,.0f}<extra></extra>"))
+        fig.add_vline(x=chosen, line=dict(color=c["ink"], width=1.5, dash="dot"),
+                      annotation=dict(text=tr("your cut", "o seu corte"), font=dict(size=11, color=c["ink"])))
+        fig.add_trace(go.Scatter(x=[best["t"]], y=[best["net"]], mode="markers",
+                                 marker=dict(size=11, color=c["pos"], line=dict(color=c["bg"], width=2)),
+                                 hovertemplate=tr("best cut", "melhor corte") + " %{x:.0%}<br>€%{y:,.0f}<extra></extra>"))
+        fig.add_hline(y=0, line=dict(color=c["muted"], width=1))
+        style(fig, title=tr(f"Expected net value for the {len(open_purchases)} open purchases",
+                            f"Valor líquido esperado para as {len(open_purchases)} compras em aberto"))
+        fig.update_layout(showlegend=False)
+        fig.update_xaxes(tickformat=".0%")
+        fig.update_yaxes(tickprefix="€", tickformat="~s")
+        st.plotly_chart(fig, theme=None, config=CHART)
+    with right:
+        contacts = int(at["contacts"])
+        recovered = contacts * at["precision"] * success
+        spend = contacts * cost
+        gain = recovered * value * margin
+        _tiles([
+            (tr("Customers to contact", "Clientes a contactar"), f"{contacts}", tr("Open purchases below the cut",
+                                                                                  "Compras em aberto abaixo do corte")),
+            (tr("Would be lost", "Seriam perdidos"), f"{at['precision']:.0%}",
+             tr("On the holdout, share of contacted purchases whose customer did not return",
+                "No holdout, parte das compras contactadas cujo cliente não voltou")),
+            (tr("Recovered (expected)", "Recuperados (esperado)"), f"{recovered:.0f}", None),
+            (tr("Campaign cost", "Custo da campanha"), full_eur(spend), None),
+            (tr("Margin recovered", "Margem recuperada"), full_eur(gain), None),
+            (tr("Net value", "Valor líquido"), full_eur(gain - spend), None),
+        ], per_row=2)
+    st.info(tr(f"With these assumptions the most profitable cut is **{best['t']:.0%}**. The model's own decision threshold "
+               f"({da.threshold():.0%}) answers a different question (will they return?); the campaign cut answers who is "
+               "worth an incentive.",
+               f"Com estes pressupostos o corte mais rentável é **{best['t']:.0%}**. O limiar de decisão do modelo "
+               f"({da.threshold():.0%}) responde a outra pergunta (vão voltar?); o corte da campanha responde a quem vale a "
+               "pena dar um incentivo."))
+
+
 def render() -> None:
-    view = st.segmented_control("view", ["history", "scored"], key="dash_view", required=True, default="history",
-                                format_func=lambda v: tr("Sales history", "Histórico de vendas") if v == "history"
-                                else tr("Open purchases · scored", "Compras em aberto · previstas"),
-                                label_visibility="collapsed")
+    labels = {"history": tr("Sales history", "Histórico de vendas"),
+              "scored": tr("Open purchases · scored", "Compras em aberto · previstas"),
+              "planner": tr("Campaign planner", "Planeador de campanhas")}
+    view = st.segmented_control("view", list(labels), key="dash_view", required=True, default="history",
+                                format_func=labels.get, label_visibility="collapsed")
     if view == "scored":
         _scored()
+    elif view == "planner":
+        _planner()
     else:
         _history()

@@ -173,6 +173,12 @@ def scored_test() -> pd.DataFrame:
     return frame
 
 
+def scored_test_actions() -> pd.DataFrame:
+    """Open purchases with their recommended action (labels in the current language)."""
+    frame = assign_actions(scored_test())
+    return frame.assign(action=frame["action_id"].map(action_label))
+
+
 def build_frame(purchase: dict) -> pd.DataFrame:
     """Same steps as ``src.client.run_client``: rebuild the history from train.csv, then join the customer."""
     purchase = dict(purchase)
@@ -186,30 +192,214 @@ def predict(frame: pd.DataFrame) -> tuple[float, int, float]:
     return float(probability[0]), int(decision[0]), float(spend[0])
 
 
+def score(frame: pd.DataFrame) -> pd.DataFrame:
+    """Score many purchases with ``src.predict.infer``: adds probability, decision and expected spend."""
+    probability, decision, spend = infer(frame, config(), ROOT)
+    return frame.assign(probability=probability, decision=decision, expected_spend=spend)
+
+
+# ---------------------------------------------------------------- recommended actions
+
+ACTION_IDS = ["priority", "keep", "winback", "low"]
+WINBACK_MARGIN = 0.15      # "close to the threshold": within 15 points below it
+WINBACK_LIFETIME = 5000    # or a lifetime value of at least €5 000
+
+
+def action_label(action: str) -> str:
+    return {"priority": tr("Priority account", "Conta prioritária"), "keep": tr("Keep warm", "Manter próximo"),
+            "winback": tr("Win-back", "Recuperar"), "low": tr("Low touch", "Contacto mínimo")}[action]
+
+
+def action_help(action: str) -> str:
+    return {
+        "priority": tr("Predicted to return with an expected spend in the top 25% of returners",
+                       "Previsto voltar, com gasto esperado nos 25% mais altos de quem volta"),
+        "keep": tr("Predicted to return", "Previsto voltar"),
+        "winback": tr("Predicted not to return, but close to the threshold or with a lifetime value ≥ €5 000",
+                      "Previsto não voltar, mas perto do limiar ou com valor acumulado ≥ €5 000"),
+        "low": tr("Predicted not to return, little at stake", "Previsto não voltar, pouco em jogo"),
+    }[action]
+
+
+def lifetime_value(frame: pd.DataFrame) -> pd.Series:
+    """Spend before this purchase plus this purchase."""
+    prior = pd.to_numeric(frame.get("prior_total_spend"), errors="coerce") if "prior_total_spend" in frame else 0
+    current = pd.to_numeric(frame.get("Total a Pagar"), errors="coerce") if "Total a Pagar" in frame else 0
+    return pd.Series(prior, index=frame.index).fillna(0) + pd.Series(current, index=frame.index).fillna(0)
+
+
+def assign_actions(frame: pd.DataFrame) -> pd.DataFrame:
+    """Add ``lifetime`` and ``action_id`` to scored purchases (columns probability, decision, expected_spend)."""
+    cut, top = threshold(), spend_quantiles()[0.75]
+    lifetime = lifetime_value(frame)
+    action = pd.Series("low", index=frame.index)
+    action[(frame["decision"] == 0) & ((frame["probability"] >= cut - WINBACK_MARGIN) | (lifetime >= WINBACK_LIFETIME))] = "winback"
+    action[frame["decision"] == 1] = "keep"
+    action[(frame["decision"] == 1) & (frame["expected_spend"] >= top)] = "priority"
+    return frame.assign(lifetime=lifetime, action_id=action)
+
+
+# ---------------------------------------------------------------- explanations and spend range
+
 @st.cache_resource
-def _classifier_and_explainer():
+def _models():
     import shap
 
-    classifier = joblib.load(path(config(), ROOT, "models_dir") / "classifier.joblib")
-    explainer = shap.TreeExplainer(classifier.steps[-1][1], feature_perturbation="tree_path_dependent")
-    return classifier, explainer
+    folder = path(config(), ROOT, "models_dir")
+    classifier = joblib.load(folder / "classifier.joblib")
+    regressor = joblib.load(folder / "regressor.joblib")
+    return {
+        "classifier": classifier, "regressor": regressor,
+        "classifier_shap": shap.TreeExplainer(classifier.steps[-1][1], feature_perturbation="tree_path_dependent"),
+        "regressor_shap": shap.TreeExplainer(regressor.steps[-1][1], feature_perturbation="tree_path_dependent"),
+    }
 
 
-def drivers(frame: pd.DataFrame, top: int = 8) -> tuple[pd.DataFrame, float]:
-    """Local SHAP of the classifier for one purchase: the features that moved its probability most."""
-    classifier, explainer = _classifier_and_explainer()
-    data = transformed(classifier, make_features(frame, config()))
-    values = explainer(data)
-    base = values.base_values
+def _local_shap(model_key: str, frame: pd.DataFrame, top: int) -> tuple[pd.DataFrame, float]:
+    models = _models()
+    data = transformed(models[model_key], make_features(frame, config()))
+    values = models[f"{model_key}_shap"](data)
+    base = np.asarray(values.base_values)
     if values.values.ndim == 3:
-        contributions, base = values.values[0, :, 1], np.asarray(base)[0, 1]
+        contributions, base = values.values[0, :, 1], base.reshape(-1, 2)[0, 1]
     else:
-        contributions, base = values.values[0], np.asarray(base).ravel()[0]
+        contributions, base = values.values[0], base.ravel()[0]
     table = pd.DataFrame({"feature": data.columns, "value": data.iloc[0].to_numpy(), "shap": contributions})
     table = table.reindex(table["shap"].abs().sort_values(ascending=False).index).head(top)
     table["label"] = table["feature"].map(friendly)
     return table, float(base)
 
+
+def drivers(frame: pd.DataFrame, top: int = 8) -> tuple[pd.DataFrame, float]:
+    """Local SHAP of the classifier for one purchase: the features that moved its probability most."""
+    return _local_shap("classifier", frame, top)
+
+
+def spend_drivers(frame: pd.DataFrame, top: int = 8) -> tuple[pd.DataFrame, float]:
+    """Local SHAP of the regressor (in euros): what moved the spend predicted if the customer returns."""
+    return _local_shap("regressor", frame, top)
+
+
+def tree_spread(regressor, x: pd.DataFrame, low: float = 0.1, high: float = 0.9) -> np.ndarray:
+    """10th and 90th percentile of the forest's trees: a range for the spend if the customer returns."""
+    data = transformed(regressor, x).to_numpy()
+    trees = np.stack([tree.predict(data) for tree in regressor.steps[-1][1].estimators_])
+    return np.maximum(0, np.quantile(trees, [low, high], axis=0)).T
+
+
+def spend_range(frame: pd.DataFrame) -> tuple[float, float]:
+    """Range (10th-90th percentile of the trees) of the spend if this customer returns."""
+    low, high = tree_spread(_models()["regressor"], make_features(frame, config()))[0]
+    return float(low), float(high)
+
+
+def summary(table: pd.DataFrame, probability: float, decision: int) -> str:
+    """One plain-language sentence from the SHAP drivers of the probability."""
+    def number(value) -> str:
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            return str(value)
+        if pd.isna(value):
+            return "—"
+        digits = 0 if abs(value) >= 100 or float(value).is_integer() else 1 if abs(value) >= 10 else 2
+        text = f"{value:,.{digits}f}".replace(",", " ")
+        return text.replace(".", ",") if tr("en", "pt") == "pt" else text
+
+    def name(row) -> str:
+        label = row["label"]
+        if " = " in label:   # one-hot category: 1 means it is that category, 0 means it is not
+            field, category = label.split(" = ", 1)
+            return f"{field.lower()} {'=' if row['value'] == 1 else '≠'} {category}"
+        return f"{label.lower()} ({number(row['value'])})"
+
+    up = table[table["shap"] > 0].head(2)
+    down = table[table["shap"] < 0].head(2)
+    verdict = (tr(f"Likely to return ({probability:.0%})", f"Deve voltar ({probability:.0%})") if decision
+               else tr(f"Unlikely to return ({probability:.0%})", f"Pouco provável que volte ({probability:.0%})"))
+    main, other = (up, down) if decision else (down, up)
+    parts = [verdict]
+    if len(main):
+        parts.append(tr("mainly because of ", "sobretudo devido a ") + tr(" and ", " e ").join(name(r) for _, r in main.iterrows()))
+    if len(other):
+        parts.append(tr("held back by ", "travado por ") if decision else tr("despite ", "apesar de "))
+        parts[-1] += tr(" and ", " e ").join(name(r) for _, r in other.iterrows())
+    return ", ".join(parts[:2]) + ("; " + parts[2] if len(parts) > 2 else "") + "."
+
+
+# ---------------------------------------------------------------- honest holdout predictions
+
+@st.cache_resource(show_spinner="Refitting the models on the development period to score the holdout…")
+def holdout() -> dict:
+    """Predictions on the holdout (the most recent purchases) from copies of the pipelines fitted on the
+    development rows only, exactly as ``main.py train`` scores the holdout. The saved models were refit on
+    every row, so scoring the holdout with them would be in-sample.
+    """
+    from src.models import make_pipeline
+    from src.train import task_data
+
+    cfg = config()
+    frame = clean_training_rows(purchases(cfg, ROOT, "train"), cfg)
+    out = {}
+    for task in ("classification", "regression"):
+        x, y, dates, dev, hold = task_data(frame, cfg, task)
+        model = make_pipeline(cfg, task).fit(x[dev], y[dev])
+        rows = frame.loc[x.index[hold]]
+        table = pd.DataFrame({
+            "ID": rows["ID"].to_numpy(), "customer_id": rows["customer_id"].to_numpy(),
+            "purchase_date": pd.to_datetime(rows["purchase_date"]).to_numpy(), "y": y[hold].to_numpy(),
+            "first_purchase": (pd.to_numeric(rows["prior_purchase_count"], errors="coerce").fillna(0) == 0).to_numpy(),
+            "lifetime": lifetime_value(rows).to_numpy(),
+        })
+        if task == "classification":
+            table["probability"] = model.predict_proba(x[hold])[:, 1]
+        else:
+            table["prediction"] = np.maximum(0, model.predict(x[hold]))
+            table[["low", "high"]] = tree_spread(model, x[hold])
+        table["period_start"], table["period_end"] = dates[hold].min(), dates[hold].max()
+        out[task] = table
+    return out
+
+
+# ---------------------------------------------------------------- batch scoring
+
+HISTORY_COLUMNS = ["prior_purchase_count", "days_since_previous_purchase", "customer_tenure_days", "prior_total_spend"]
+CUSTOMER_COLUMNS = ["commercial_region", "island", "customer_since_year"]
+
+
+def score_batch(frame: pd.DataFrame, progress=None) -> pd.DataFrame:
+    """Score an uploaded table of purchases. Rows without history columns get it rebuilt from train.csv,
+    like the single-purchase client; the customer file is joined when its columns are missing."""
+    frame = frame.copy()
+    if not set(HISTORY_COLUMNS).issubset(frame.columns):
+        rows = []
+        for i, record in enumerate(frame.to_dict("records")):
+            for key, value in customer_history(record, config(), ROOT).items():
+                if pd.isna(record.get(key)):
+                    record[key] = value
+            rows.append(record)
+            if progress:
+                progress((i + 1) / len(frame))
+        frame = pd.DataFrame(rows)
+    frame = attach_customers(frame.drop(columns=[c for c in CUSTOMER_COLUMNS if c in frame]), config(), ROOT)
+    return assign_actions(score(frame))
+
+
+# ---------------------------------------------------------------- model card
+
+def model_card() -> dict:
+    """Facts about the saved models: when they were trained and whether the inputs changed since."""
+    import datetime as dt
+
+    folder = path(config(), ROOT, "models_dir")
+    trained = dt.datetime.fromtimestamp((folder / "classifier.joblib").stat().st_mtime)
+    newer = [name for name, file in [("config.yaml", ROOT / "config.yaml"), ("train.csv", path(config(), ROOT, "train")),
+                                     ("clientes.csv", path(config(), ROOT, "clientes"))]
+             if file.exists() and dt.datetime.fromtimestamp(file.stat().st_mtime) > trained]
+    return {"trained": trained, "newer": newer}
+
+
+# ---------------------------------------------------------------- customers
 
 def history_of(customer_id) -> pd.DataFrame:
     """Earlier purchases of one customer in train.csv, oldest first."""
