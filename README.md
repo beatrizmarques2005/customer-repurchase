@@ -45,8 +45,8 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 | Command | What it does |
 |---|---|
 | `python main.py compare --task all` | Cross-validates every candidate model, tunes the best `tuning.top_k` and writes `results/<task>_model_comparison.csv` (slow; used to choose `<task>.model`) |
-| `python main.py train --task all` | Trains the classifier and the regressor (returning customers only) and saves them in `models/` |
-| `python main.py train --task all --tune` | Same, with Optuna tuning before the final fit |
+| `python main.py train --task all --final` | Trains the classifier and the regressor (returning customers only) and makes them the main models in `models/`, used by `predict`, `client`, `explain` and the app |
+| `python main.py train --task all --final --tune` | Same, with Optuna tuning before the final fit |
 | `python main.py predict` | Writes `outputs/submission.csv` (Kaggle) and `outputs/regression_predictions.csv` (predicted returners) |
 | `python main.py client --input examples/purchase.json` | Scores one purchase: repeat probability, decision and expected 90-day spend |
 | `python main.py client customer_id=258332 purchase_date=2025-03-01 "Total Bruto=300" "Total Liquido=280" "Total a Pagar=344"` | Returning customer: the purchase history is rebuilt from `train.csv` |
@@ -54,11 +54,32 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 | `python main.py explain` | SHAP plots and importances of both models in `results/explain/` |
 | `streamlit run app/app.py` | Runs the app locally (needs the trained models) |
 
-`--task` also accepts `classification` or `regression`. Training writes the CV and holdout scores to `results/<task>_cv.csv` and a summary to `results/run_report.json`.
+`--task` also accepts `classification` or `regression`. With `--final`, training writes the CV and holdout scores of the main models to `results/<task>_cv.csv` and a summary to `results/run_report.json`.
 
 The spend is predicted only for purchases the classifier says will return (0 otherwise). With `regression.combine: expected_value` it is the probability of returning times the spend predicted for a returning customer.
 
 > 🖥️ **App:** the commercial-team interface is online at https://customer-repurchase.streamlit.app/
+
+### Saving and comparing runs
+
+Every `train` saves its model and a report with the same name, without touching the main models:
+
+| Command | Saves |
+|---|---|
+| `python main.py train --task classification` | `models/classifier_<algorithm>_<date>_<time>.joblib` and `results/reports/classifier_<algorithm>_<date>_<time>.json` |
+| `python main.py train --task classification --name xgboost-tuned` | `models/classifier_xgboost-tuned.joblib` and `results/reports/classifier_xgboost-tuned.json` |
+
+The report holds the algorithm, the parameters really used, the decision threshold, the CV and holdout scores, the commit and the whole `config.yaml`. Names use only letters, digits, `-` and `_`, and an existing name is an error. Only `--final` replaces the main models (it can be combined with `--name`).
+
+`predict` alone uses the main models. To predict with a saved run instead, give the name used in `train` (without the `classifier_` / `regressor_` prefix):
+
+| Command | Writes |
+|---|---|
+| `python main.py predict --classifier xgboost-tuned` | `outputs/submission_xgboost-tuned.csv` |
+| `python main.py predict --regressor rf-base` | `outputs/regression_predictions_rf-base.csv`, with the main classifier |
+| `python main.py predict --classifier xgboost-tuned --regressor rf-base` | `outputs/submission_xgboost-tuned.csv` and `outputs/regression_predictions_rf-base_with_xgboost-tuned.csv` |
+
+A saved run is predicted with the config and threshold stored in its report, so later changes to `config.yaml` don't affect it; keep the model and the report with the same name (rename both). `client`, `explain` and the app always use the main models. Saved runs show up in `git status`: commit only the ones worth sharing.
 
 ## 📓 Notebooks
 
@@ -82,7 +103,7 @@ customer-repurchase/
 ├── examples/purchase.json # client input example
 ├── notebooks/             # 01-06
 ├── outputs/               # submission.csv (Kaggle) and regression_predictions.csv
-├── results/               # CV tables, model comparisons, SHAP outputs
+├── results/               # CV tables, model comparisons, SHAP outputs, run reports (reports/)
 ├── src/
 │   ├── data.py            # loading, customer join, client history
 │   ├── cleaning.py        # validity rules
@@ -95,6 +116,7 @@ customer-repurchase/
 │   ├── tuning.py          # Optuna
 │   ├── compare.py
 │   ├── train.py
+│   ├── results.py         # run names and run reports
 │   ├── predict.py
 │   ├── client.py
 │   └── explain.py
@@ -103,7 +125,7 @@ customer-repurchase/
 └── requirements.txt
 ```
 
-`models/` is created by `train` (not in git); `outputs/` holds the final predictions.
+`models/` holds the final models; `outputs/` holds the final predictions. Saved runs sit next to them, with the run name in the file name.
 
 ## 👥 Team
 

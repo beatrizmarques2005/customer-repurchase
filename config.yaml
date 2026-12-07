@@ -7,6 +7,7 @@ paths:
   models_dir: models
   outputs_dir: outputs
   results_dir: results
+  reports_dir: results/reports   # one JSON report per trained model, named like the model file
 
 seed: 42
 

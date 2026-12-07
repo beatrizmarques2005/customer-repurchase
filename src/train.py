@@ -1,5 +1,6 @@
 """Train, evaluate and save the classifier and the regressor."""
 import json
+from datetime import datetime
 from pathlib import Path
 
 import joblib
@@ -10,6 +11,7 @@ from src.evaluate import best_threshold, evaluate, holdout_scores, holdout_split
 from src.features import make_features
 from src.models import make_pipeline
 from src.preprocessing import clean_training_rows
+from src.results import check_name, main_model_file, make_report, run_files, run_name, save_report
 from src.tuning import tune
 
 def task_data(frame: pd.DataFrame, config: dict, task: str):
@@ -30,18 +32,34 @@ def task_data(frame: pd.DataFrame, config: dict, task: str):
     return x, y, dates, dev, hold
 
 
-def run_train(config: dict, root: Path, selected: str, do_tune: bool) -> None:
+def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str | None = None,
+              final: bool = False) -> None:
     """Per task: optional tuning, temporal CV and threshold on the development rows, one holdout score,
-    final fit on all eligible rows. Writes ``models/``, ``results/<task>_cv.csv`` and ``results/run_report.json``.
+    final fit on all eligible rows.
+
+    Every run saves ``models/<run>.joblib`` and ``results/reports/<run>.json``, where ``<run>`` is
+    ``classifier_<name>`` / ``regressor_<name>`` (or ``<algorithm>_<date>_<time>`` without ``--name``).
+    Only with ``final`` it also replaces the main models used by ``predict`` and the app
+    (``classifier.joblib``, ``regressor.joblib``, ``threshold.json``), ``results/<task>_cv.csv`` and
+    ``results/run_report.json``. An existing run name is an error, checked before any training.
     """
-    frame = clean_training_rows(purchases(config, root, "train"), config)
+    tasks = ["classification", "regression"] if selected == "all" else [selected]
     models_dir = path(config, root, "models_dir")
     results_dir = path(config, root, "results_dir")
+    reports_dir = path(config, root, "reports_dir")
+    if name is not None:
+        check_name(name)
+    started = datetime.now()                       # one stamp for the whole command: --task all runs match
+    runs = {task: run_name(task, config, name, started.strftime("%Y%m%d_%H%M%S")) for task in tasks}
+    taken = [str(f) for run in runs.values() for f in run_files(models_dir, reports_dir, run) if f.exists()]
+    if taken:
+        raise FileExistsError(f"Run name already used: {', '.join(taken)}. Choose another --name.")
+
+    frame = clean_training_rows(purchases(config, root, "train"), config)
     models_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
     report_path = results_dir / "run_report.json"
     report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
-    tasks = ["classification", "regression"] if selected == "all" else [selected]
 
     for task in tasks:
         x, y, dates, dev, hold = task_data(frame, config, task)
@@ -57,8 +75,6 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool) -> None:
         if task == "classification" and config["threshold"] == "auto":
             threshold, f1_tuned, f1_default = best_threshold(pipeline, x_dev, y_dev,
                                                              splitter(config, task, dates_dev))
-            (models_dir / "threshold.json").write_text(json.dumps({"threshold": threshold}) + "\n",
-                                                       encoding="utf-8")
             print(f"threshold: {threshold} (validation F1 {f1_tuned:.4f} vs {f1_default:.4f} at 0.5)")
 
         holdout = {}
@@ -67,19 +83,44 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool) -> None:
             cv_table["holdout"] = cv_table["metric"].map(holdout)
             if threshold is not None:
                 print(f"holdout F1 at threshold {threshold}: {holdout['f1_at_threshold']:.4f}")
-        cv_table.to_csv(results_dir / f"{task}_cv.csv", index=False)
 
         pipeline.fit(x, y)
-        joblib.dump(pipeline, models_dir / ("classifier.joblib" if task == "classification" else "regressor.joblib"))
 
-        report[task] = {"rows": len(x), "dev_rows": int(dev.sum()), "holdout_rows": int(hold.sum()),
-                        "tuned": do_tune, "best_params": best, "cv": cv_table.to_dict(orient="records")}
+        summary = {"rows": len(x), "dev_rows": int(dev.sum()), "holdout_rows": int(hold.sum()),
+                   "tuned": do_tune, "best_params": best, "cv": cv_table.to_dict(orient="records")}
         if threshold is not None:
-            report[task]["threshold"] = threshold
-            report[task]["holdout_f1_at_threshold"] = holdout.get("f1_at_threshold")
+            summary["threshold"] = threshold
+            summary["holdout_f1_at_threshold"] = holdout.get("f1_at_threshold")
         if do_tune:
-            report[task]["tuning_metric"] = config["cv"][task]["selection_metric"]
-            report[task]["best_cv_objective"] = objective
+            summary["tuning_metric"] = config["cv"][task]["selection_metric"]
+            summary["best_cv_objective"] = objective
         print(f"{task}: {len(x)} rows ({int(dev.sum())} development, {int(hold.sum())} holdout)\n"
               f"{cv_table.to_string(index=False)}")
-    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+        # Every run: its own model and report. The report keeps the threshold actually used, so that
+        # `predict --classifier <name>` decides exactly as this run did, whatever the config says later.
+        run = runs[task]
+        model_file, report_file = run_files(models_dir, reports_dir, run)
+        joblib.dump(pipeline, model_file)
+        run_info = make_report(run, task, final, started.isoformat(timespec="seconds"), root, pipeline,
+                               summary, config)
+        if task == "classification" and threshold is None:
+            run_info["threshold"] = float(config["threshold"])
+        save_report(run_info, report_file)
+        print(f"saved: {model_file.relative_to(root)} and {report_file.relative_to(root)}")
+
+        # Only with --final: the main model and the files that describe it.
+        if final:
+            joblib.dump(pipeline, main_model_file(models_dir, task))
+            if threshold is not None:
+                (models_dir / "threshold.json").write_text(json.dumps({"threshold": threshold}) + "\n",
+                                                           encoding="utf-8")
+            cv_table.to_csv(results_dir / f"{task}_cv.csv", index=False)
+            report[task] = {"run_name": run, **summary}
+            print(f"main model replaced: {main_model_file(models_dir, task).relative_to(root)}")
+
+    if final:
+        report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    else:
+        print("\nThe main models were not changed (predict and the app still use them). "
+              "Add --final to replace them with this run.")

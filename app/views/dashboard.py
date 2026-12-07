@@ -218,8 +218,8 @@ def _actions() -> dict:
 
 def _scored() -> None:
     if not da.models_ready():
-        st.error(tr("No trained models in `models/`. Run `python main.py train --task all` first.",
-                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all`."))
+        st.error(tr("No trained models in `models/`. Run `python main.py train --task all --final` first.",
+                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all --final`."))
         return
     c = C()
     actions = _actions()
@@ -299,8 +299,8 @@ def _scored() -> None:
 def _planner() -> None:
     """Win-back campaign planner: who to contact, at what cost, for what return (assumptions are editable)."""
     if not da.models_ready():
-        st.error(tr("No trained models in `models/`. Run `python main.py train --task all` first.",
-                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all`."))
+        st.error(tr("No trained models in `models/`. Run `python main.py train --task all --final` first.",
+                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all --final`."))
         return
     c = C()
     hold = da.holdout()["classification"]

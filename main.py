@@ -18,7 +18,13 @@ def main() -> None:
     train = sub.add_parser("train")
     train.add_argument("--task", choices=["classification", "regression", "all"], default="all")
     train.add_argument("--tune", action="store_true")
-    sub.add_parser("predict")
+    train.add_argument("--name", help="run name (letters, digits, - and _); default: <algorithm>_<date>_<time>")
+    train.add_argument("--final", action="store_true",
+                       help="also replace the main models used by predict and the app")
+    predict = sub.add_parser("predict")
+    predict.add_argument("--classifier", help="saved run to classify with (the --name given to train); "
+                                              "default: the main model")
+    predict.add_argument("--regressor", help="saved run to estimate the spend with; default: the main model")
     explain = sub.add_parser("explain")
     explain.add_argument("--row", type=int, default=0, help="training row explained locally")
     compare = sub.add_parser("compare")
@@ -31,9 +37,9 @@ def main() -> None:
     root = Path(__file__).resolve().parent
     config = yaml.safe_load((root / "config.yaml").read_text(encoding="utf-8"))
     if args.command == "train":
-        run_train(config, root, args.task, args.tune)
+        run_train(config, root, args.task, args.tune, args.name, args.final)
     elif args.command == "predict":
-        run_predict(config, root)
+        run_predict(config, root, args.classifier, args.regressor)
     elif args.command == "explain":
         run_explain(config, root, args.row)
     elif args.command == "compare":

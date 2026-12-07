@@ -22,8 +22,8 @@ def _template() -> bytes:
 
 def render() -> None:
     if not da.models_ready():
-        st.error(tr("No trained models in `models/`. Run `python main.py train --task all` first.",
-                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all`."))
+        st.error(tr("No trained models in `models/`. Run `python main.py train --task all --final` first.",
+                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all --final`."))
         return
     st.markdown(tr(
         "Score many purchases at once. Upload a CSV with one purchase per row: `customer_id`, `purchase_date` and the "

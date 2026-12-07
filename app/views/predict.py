@@ -315,8 +315,8 @@ def _what_if(result: dict, cut: float) -> None:
 
 def render() -> None:
     if not da.models_ready():
-        st.error(tr("No trained models in `models/`. Run `python main.py train --task all` first.",
-                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all`."))
+        st.error(tr("No trained models in `models/`. Run `python main.py train --task all --final` first.",
+                    "Não há modelos treinados em `models/`. Corra primeiro `python main.py train --task all --final`."))
         return
     _init_state()
     cut = da.threshold()

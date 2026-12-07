@@ -207,8 +207,8 @@ def render() -> None:
             f"em 90 dias, mas alguns gastam mais de €20 000, por isso um erro típico de cerca de {error} é grande para um "
             "cliente e pequeno para uma carteira. Use-a para **ordenar** clientes e dimensionar a oportunidade, não como fatura."))
     else:
-        st.caption(tr("Run `python main.py train --task all` to produce `results/run_report.json`.",
-                      "Corra `python main.py train --task all` para gerar `results/run_report.json`."))
+        st.caption(tr("Run `python main.py train --task all --final` to produce `results/run_report.json`.",
+                      "Corra `python main.py train --task all --final` para gerar `results/run_report.json`."))
 
     section(tr("What drives the predictions", "O que determina as previsões"))
     i1, i2 = st.columns(2)
@@ -242,7 +242,7 @@ def render() -> None:
     st.markdown(tr(
         """
         - The model learns from the past: a change in prices, catalogue or sales team can shift behaviour, so it should
-          be retrained regularly (`python main.py train --task all`).
+          be retrained regularly (`python main.py train --task all --final`).
         - For a brand-new customer there is no history, so the forecast relies on the order and the customer file only
           and is less certain.
         - The probability ranks customers well; the €0 / spend split follows a single threshold, which the commercial
@@ -250,7 +250,7 @@ def render() -> None:
         """,
         """
         - O modelo aprende com o passado: uma mudança de preços, catálogo ou equipa comercial pode alterar o comportamento,
-          por isso deve ser treinado de novo regularmente (`python main.py train --task all`).
+          por isso deve ser treinado de novo regularmente (`python main.py train --task all --final`).
         - Um cliente totalmente novo não tem histórico, por isso a previsão assenta apenas na encomenda e no ficheiro de
           clientes, e é menos segura.
         - A probabilidade ordena bem os clientes; a divisão entre €0 e gasto segue um único limiar, que a equipa comercial
@@ -303,6 +303,6 @@ def _model_card(report: dict, cfg: dict, train) -> None:
     st.markdown("  \n".join(f"**{label}:** {value}" for label, value in rows))
     if info["newer"]:
         st.warning(tr(f"Changed since the models were trained: {', '.join(info['newer'])}. Retrain with "
-                      "`python main.py train --task all`.",
+                      "`python main.py train --task all --final`.",
                       f"Alterado desde o treino dos modelos: {', '.join(info['newer'])}. Treine de novo com "
-                      "`python main.py train --task all`."), icon=":material/update:")
+                      "`python main.py train --task all --final`."), icon=":material/update:")
