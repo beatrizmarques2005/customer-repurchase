@@ -264,6 +264,8 @@ classification:
     enabled: True
     min_votes: 2
     n_probes: 1        # random N(0,1) columns; a vote needs importance above the best probe
+    forest_n_estimators: 200    # trees of the selector's random forest
+    booster_n_estimators: 100   # trees of the selector's gradient boosting
 
 regression:
   model: random_forest   # tuned in compare: CV MAE 1250
@@ -281,6 +283,8 @@ regression:
     enabled: True
     min_votes: 2
     n_probes: 5        # random N(0,1) columns; a vote needs importance above the best probe
+    forest_n_estimators: 200    # trees of the selector's random forest
+    booster_n_estimators: 100   # trees of the selector's gradient boosting
 
 threshold: auto     # auto (F1-maximising, saved to models/threshold.json) or a number
 submission_output: label

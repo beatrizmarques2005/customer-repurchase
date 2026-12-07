@@ -97,10 +97,13 @@ class VoteSelector(SelectorMixin, BaseEstimator):
     classification, Lasso for regression) is above the highest value reached by a probe.
     """
 
-    def __init__(self, task: str = "classification", min_votes: int = 2, n_probes: int = 5, random_state=None):
+    def __init__(self, task: str = "classification", min_votes: int = 2, n_probes: int = 5,
+                 forest_n_estimators: int = 200, booster_n_estimators: int = 100, random_state=None):
         self.task = task
         self.min_votes = min_votes
         self.n_probes = n_probes
+        self.forest_n_estimators = forest_n_estimators
+        self.booster_n_estimators = booster_n_estimators
         self.random_state = random_state
 
     def fit(self, X, y):
@@ -111,9 +114,11 @@ class VoteSelector(SelectorMixin, BaseEstimator):
 
         if self.task == "classification":
             forest = RandomForestClassifier(
-                n_estimators=200, min_samples_leaf=20, random_state=self.random_state, n_jobs=-1
+                n_estimators=self.forest_n_estimators, min_samples_leaf=20, random_state=self.random_state, n_jobs=-1
             ).fit(X_probe, y)
-            booster = GradientBoostingClassifier(random_state=self.random_state).fit(X_probe, y)
+            booster = GradientBoostingClassifier(
+                n_estimators=self.booster_n_estimators, random_state=self.random_state
+            ).fit(X_probe, y)
             l1_model = sk_make_pipeline(
                 StandardScaler(),
                 LogisticRegression(l1_ratio=1.0, C=0.05, solver="liblinear", random_state=self.random_state),
@@ -122,9 +127,11 @@ class VoteSelector(SelectorMixin, BaseEstimator):
 
         elif self.task == "regression":
             forest = RandomForestRegressor(
-                n_estimators=200, min_samples_leaf=20, random_state=self.random_state, n_jobs=-1
+                n_estimators=self.forest_n_estimators, min_samples_leaf=20, random_state=self.random_state, n_jobs=-1
             ).fit(X_probe, y)
-            booster = GradientBoostingRegressor(random_state=self.random_state).fit(X_probe, y)
+            booster = GradientBoostingRegressor(
+                n_estimators=self.booster_n_estimators, random_state=self.random_state
+            ).fit(X_probe, y)
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore", ConvergenceWarning)
                 l1_model = sk_make_pipeline(
@@ -169,8 +176,9 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     steps.append(("prep", make_preprocessor(config)))
     sel_cfg = spec.get("selection") or {}
     if sel_cfg.get("enabled", False):
-        steps.append(("select", VoteSelector(task=task, min_votes=sel_cfg.get("min_votes", 2),
-                                             n_probes=sel_cfg.get("n_probes", 5), random_state=config["seed"])))
+        # Every key except "enabled" is a VoteSelector argument.
+        selector_params = {key: value for key, value in sel_cfg.items() if key != "enabled"}
+        steps.append(("select", VoteSelector(task=task, random_state=config["seed"], **selector_params)))
     if name in spec.get("scale", []):
         steps.append(("scale", StandardScaler()))
     steps.append(("model", registry[name](**params)))
