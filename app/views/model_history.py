@@ -1,4 +1,5 @@
 """Browse training runs using the JSON reports saved by the training command."""
+import ast
 import json
 from math import isfinite
 from pathlib import Path
@@ -75,6 +76,40 @@ def _number(value: object) -> float:
     return float("nan")
 
 
+def _display_model_params(params: dict) -> dict:
+    """Show recorded Pipeline steps as structured parameters when their repr contains literals."""
+    estimator = params.get("estimator")
+    if not isinstance(estimator, str) or not estimator.startswith("Pipeline("):
+        return params
+
+    try:
+        match ast.parse(estimator, mode="eval").body:
+            case ast.Call(func=ast.Name(id="Pipeline"), args=[], keywords=[
+                ast.keyword(arg="steps", value=ast.List(elts=steps))
+            ]):
+                pass
+            case _:
+                return params
+
+        formatted_steps = []
+        for step in steps:
+            match step:
+                case ast.Tuple(elts=[ast.Constant(value=str() as name),
+                                     ast.Call(func=ast.Name(id=kind), args=[], keywords=keywords)]):
+                    if any(keyword.arg is None for keyword in keywords):
+                        return params
+                    arguments = {keyword.arg: ast.literal_eval(keyword.value) for keyword in keywords}
+                    formatted_steps.append({"name": name, "type": kind, "params": arguments})
+                case _:
+                    return params
+        pipeline = {"type": "Pipeline", "steps": formatted_steps}
+        json.dumps(pipeline)  # Keep the original text if a literal cannot be displayed as JSON.
+    except (SyntaxError, ValueError, TypeError, RecursionError):
+        return params
+
+    return {**params, "estimator": pipeline}
+
+
 def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
     """Render the sortable overview and return the file key of the selected run."""
     scores = [(MAIN_METRICS[task][0], "mean_val", "CV") for task in tasks]
@@ -147,7 +182,8 @@ def _show_detail(report: dict, file: str) -> None:
         params = report.get("model_params")
         if isinstance(params, dict):
             # XGBoost reports can contain NaN as the model's missing-value marker.
-            show_json(params, key="history-params", height=240, label=tr("Model parameters", "Parâmetros do modelo"))
+            show_json(_display_model_params(params), key="history-params", height=240,
+                      label=tr("Model parameters", "Parâmetros do modelo"))
         else:
             st.caption(tr("Model parameters were not recorded.", "Os parâmetros do modelo não foram registados."))
         if report.get("best_params"):
