@@ -1,0 +1,186 @@
+"""Browse training runs using the JSON reports saved by the training command."""
+import json
+from math import isfinite
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+import data_access as da
+from i18n import tr
+from report_code import show_json, show_yaml
+from src.data import path
+from theme import section
+
+
+TASK_NAMES = {"classification": ("Classification", "Classificação"), "regression": ("Regression", "Regressão")}
+MAIN_METRICS = {
+    "classification": ("f1", "roc_auc", "accuracy"),
+    "regression": ("mean_absolute_error", "root_mean_squared_error", "r2"),
+}
+METRIC_NAMES = {
+    "f1": ("F1", "F1"),
+    "roc_auc": ("ROC-AUC", "ROC-AUC"),
+    "accuracy": ("Accuracy", "Exatidão"),
+    "mean_absolute_error": ("MAE", "MAE"),
+    "root_mean_squared_error": ("RMSE", "RMSE"),
+    "r2": ("R²", "R²"),
+}
+MISSING = "—"
+
+
+def _read_reports(folder: Path) -> tuple[dict[str, dict], list[str]]:
+    """Read available runs and collect unreadable files without interrupting the list."""
+    reports = {}
+    invalid = []
+    for file in sorted(folder.glob("*.json")):
+        try:
+            report = json.loads(file.read_text(encoding="utf-8-sig"))
+            if not isinstance(report, dict) or report.get("task") not in tuple(TASK_NAMES):
+                raise ValueError("Expected a classification or regression report")
+        except (OSError, ValueError):
+            invalid.append(file.name)
+        else:
+            reports[file.stem] = report
+    return reports, invalid
+
+
+def _metrics(report: dict) -> dict[str, dict]:
+    """Index the saved score rows by metric and include any expected rows that are missing."""
+    saved = report.get("cv", [])
+    if not isinstance(saved, list):
+        saved = []
+    metrics = {row["metric"]: row for row in saved
+               if isinstance(row, dict) and isinstance(row.get("metric"), str)}
+    config = report.get("config")
+    cv = config.get("cv") if isinstance(config, dict) else None
+    task_config = cv.get(report["task"]) if isinstance(cv, dict) else None
+    configured = task_config.get("metrics") if isinstance(task_config, dict) else None
+    if isinstance(configured, list):
+        for name in configured:
+            if isinstance(name, str):
+                metrics.setdefault(name.removeprefix("neg_"), {})
+    return metrics
+
+
+def _metric_name(name: str) -> str:
+    """Translate common metric names and preserve any additional name from the report."""
+    return tr(*METRIC_NAMES.get(name, (name, name)))
+
+
+def _number(value: object) -> float:
+    """Return a numeric value suitable for sorting or a missing value for the table."""
+    if type(value) in (int, float) and isfinite(value):
+        return float(value)
+    return float("nan")
+
+
+def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
+    """Render the sortable overview and return the file key of the selected run."""
+    scores = [(MAIN_METRICS[task][0], "mean_val", "CV") for task in tasks]
+    scores += [(name, "holdout", "Holdout") for task in tasks for name in MAIN_METRICS[task]]
+    labels = {
+        "run_name": tr("Training run", "Treino"),
+        "model": tr("Algorithm", "Algoritmo"),
+        "trained_at": st.column_config.DatetimeColumn(tr("Trained at", "Data do treino"),
+                                                      format=tr("DD MMM YYYY HH:mm:ss", "DD/MM/YYYY HH:mm:ss")),
+        "task": tr("Task", "Tarefa"),
+    }
+    for name, split, label in scores:
+        labels[f"{split}_{name}"] = st.column_config.NumberColumn(f"{_metric_name(name)} ({label})", format="%.4f")
+
+    rows = {}
+    for file, report in reports.items():
+        metrics = _metrics(report)
+        rows[file] = {"run_name": report.get("run_name") or file, "model": report.get("model"),
+                      "trained_at": report.get("trained_at"), "task": tr(*TASK_NAMES[report["task"]])}
+        for name, split, _ in scores:
+            rows[file][f"{split}_{name}"] = _number(metrics.get(name, {}).get(split))
+
+    table = pd.DataFrame.from_dict(rows, orient="index")
+    dates = pd.to_datetime(table["trained_at"], format="ISO8601", errors="coerce", utc=True)
+    table["trained_at"] = dates.dt.tz_localize(None)
+    table = table.sort_values("trained_at", ascending=False, kind="stable")
+    if len(tasks) == 1:
+        table = table.drop(columns="task")
+    st.caption(tr("Select a row to see its details. Click a column header to sort. — means no value was recorded.",
+                  "Selecione uma linha para ver o detalhe. Clique no cabeçalho de uma coluna para ordenar. — indica um valor em falta."))
+    # Row positions refer to the original table. Reset the selection when the list or order of runs changes.
+    selection = st.dataframe(table, hide_index=True, height=350, column_config=labels, placeholder=MISSING,
+                             alt=tr("Training runs", "Treinos"), key=f"model_history_runs_{hash(tuple(table.index))}",
+                             selection_mode="single-row-required", on_select="rerun")
+    return table.index[selection.selection.rows[0]]
+
+
+def _show_detail(report: dict, file: str) -> None:
+    """Display the saved scores, effective parameters and configuration for one run."""
+    section(tr("Training details", "Detalhe do treino"))
+    st.text(report.get("run_name") or file)
+    metrics = _metrics(report)
+    score_columns = {
+        "mean_train": tr("CV train mean", "CV média de treino"),
+        "mean_val": tr("CV validation mean", "CV média de validação"),
+        "gap": tr("CV gap", "CV diferença"),
+        "holdout": "Holdout",
+    }
+    if metrics:
+        rows = [{"metric": _metric_name(name), **{field: _number(row.get(field)) for field in score_columns}}
+                for name, row in metrics.items()]
+        columns = {field: st.column_config.NumberColumn(label, format="%.4f")
+                   for field, label in score_columns.items()}
+        table = pd.DataFrame(rows)
+        st.dataframe(table, hide_index=True, placeholder=MISSING, alt=tr("Training metrics", "Métricas do treino"),
+                     column_config={"metric": tr("Metric", "Métrica"), **columns})
+    else:
+        st.info(tr("No metrics were recorded for this run.", "Não foram registadas métricas para este treino."))
+
+    if report["task"] == "classification":
+        threshold = _number(report.get("threshold"))
+        f1 = _number(report.get("holdout_f1_at_threshold"))
+        if isfinite(threshold) or isfinite(f1):
+            left, right = st.columns(2)
+            left.metric(tr("Decision threshold", "Limiar de decisão"), f"{threshold:.4g}" if isfinite(threshold) else MISSING)
+            right.metric(tr("Holdout F1 at this threshold", "F1 no holdout com este limiar"),
+                         f"{f1:.4f}" if isfinite(f1) else MISSING)
+
+    with st.expander(tr("Effective model parameters", "Parâmetros usados pelo modelo"), expanded=True):
+        params = report.get("model_params")
+        if isinstance(params, dict):
+            # XGBoost reports can contain NaN as the model's missing-value marker.
+            show_json(params, key="history-params", height=240, label=tr("Model parameters", "Parâmetros do modelo"))
+        else:
+            st.caption(tr("Model parameters were not recorded.", "Os parâmetros do modelo não foram registados."))
+        if report.get("best_params"):
+            st.markdown(tr("**Parameters chosen by tuning**", "**Parâmetros escolhidos pelo tuning**"))
+            show_json(report["best_params"], key="history-tuning", height=120,
+                      label=tr("Tuning parameters", "Parâmetros do tuning"))
+
+    with st.expander(tr("Saved training configuration", "Configuração guardada do treino")):
+        config = report.get("config")
+        if isinstance(config, dict):
+            show_yaml(config, key="history-config", height=420, label=tr("Training configuration", "Configuração do treino"))
+        else:
+            st.caption(tr("No configuration was recorded.", "Não foi registada uma configuração."))
+
+
+def render() -> None:
+    """Show the history from this checkout's reports and the selected run's details."""
+    section(tr("Model history", "Histórico de modelos"))
+    reports, invalid = _read_reports(path(da.config(), da.ROOT, "reports_dir"))
+    if invalid:
+        st.warning(tr("Could not read these reports:", "Não foi possível ler estes relatórios:") + " " + ", ".join(invalid))
+    if not reports:
+        st.info(tr("No training reports are available.", "Não há relatórios de treino disponíveis."))
+        return
+
+    tasks = [task for task in TASK_NAMES if any(report["task"] == task for report in reports.values())]
+    if len(tasks) > 1:
+        labels = {"all": tr("All tasks", "Todas as tarefas"), **{task: tr(*TASK_NAMES[task]) for task in tasks}}
+        task = st.segmented_control(tr("Task", "Tarefa"), ["all", *tasks], format_func=labels.get,
+                                    default="all", required=True, key="model_history_task")
+        if task != "all":
+            tasks = [task]
+            reports = {file: report for file, report in reports.items() if report["task"] == task}
+
+    selected = _run_table(reports, tasks)
+    _show_detail(reports[selected], selected)

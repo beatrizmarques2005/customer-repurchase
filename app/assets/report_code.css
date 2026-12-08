@@ -1,0 +1,106 @@
+.toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-bottom: 0.3rem;
+}
+
+button {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:focus-visible, .viewport:focus-visible {
+  outline: 2px solid var(--st-primary-color);
+  outline-offset: -2px;
+}
+
+.copy {
+  padding: 0.15rem 0.6rem;
+  background: transparent;
+  border: 1px solid var(--st-border-color, currentColor);
+  border-radius: 0.4rem;
+}
+
+.copy:hover {
+  background: var(--st-secondary-background-color);
+}
+
+.copy-status, .copy {
+  font-size: 0.85rem;
+}
+
+.viewport {
+  box-sizing: border-box;
+  min-height: 5rem;
+  max-height: 75rem;
+  overflow: auto;
+  resize: vertical;
+  background: var(--st-code-background-color, var(--st-secondary-background-color));
+  color: var(--st-text-color);
+  border: 1px solid var(--st-border-color, currentColor);
+  border-radius: 0.45rem;
+}
+
+.code {
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 0.5rem 0.75rem;
+  font: 0.875rem/1.5 var(--st-code-font, ui-monospace, monospace);
+  white-space: pre;
+}
+
+.line {
+  position: relative;
+  min-height: 1.5em;
+}
+
+/* Match the token colors of Streamlit's YAML and JSON code blocks. */
+.token.key { color: #00a4d4; }
+.token.yaml-key { color: #ed6f13; }
+.token.string { color: #09ab3b; }
+.token.number { color: #29b09d; }
+.token.constant { color: #21c354; }
+.token.important { color: #ff2b2b; font-weight: 600; }
+.token.punctuation { color: #808495; }
+
+.has-folds .line {
+  padding-left: 1.35rem;
+}
+
+.fold {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1.15rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.2rem;
+  background: transparent;
+}
+
+.fold::before {
+  content: '';
+  display: inline-block;
+  width: 0.35rem;
+  height: 0.35rem;
+  border: solid currentColor;
+  border-width: 0 1px 1px 0;
+  transform: rotate(-45deg);
+  vertical-align: 0.05rem;
+}
+
+.fold[aria-expanded='true']::before {
+  transform: rotate(45deg);
+  vertical-align: 0.15rem;
+}
+
+.fold:hover, .collapsed::after {
+  color: var(--st-primary-color);
+}
+
+.collapsed::after {
+  content: ' …';
+}
