@@ -1,0 +1,76 @@
+{
+  "run": "f1-r2-ensemble-v28-v29",
+  "members": {
+    "Version28": "f1-gb-sem-clipping",
+    "Version29": "f1-xgb-sem-selecao"
+  },
+  "weights": [
+    0.5,
+    0.5
+  ],
+  "selection": "maximize pooled development OOF F1 on the same grid as src.evaluate.best_threshold",
+  "cv": {
+    "strategy": "time",
+    "n_splits": 5,
+    "gap_days": 90,
+    "holdout_fraction": 0.15,
+    "classification": {
+      "metrics": [
+        "f1",
+        "roc_auc",
+        "accuracy"
+      ],
+      "selection_metric": "f1"
+    },
+    "regression": {
+      "metrics": [
+        "neg_mean_absolute_error",
+        "neg_root_mean_squared_error",
+        "r2"
+      ],
+      "selection_metric": "neg_mean_absolute_error"
+    }
+  },
+  "metrics": {
+    "teste-gradient_boosting": {
+      "threshold": 0.43,
+      "pooled_out_of_fold_f1_at_threshold": 0.7447230741475735,
+      "mean_cv_f1_at_0_5": 0.7399372248695574,
+      "mean_cv_f1_using_prior_folds": 0.7400992570215401,
+      "holdout_f1_at_threshold": 0.8012769353551477,
+      "holdout_precision": 0.7492537313432835,
+      "holdout_recall": 0.8610634648370498,
+      "holdout_roc_auc": 0.8111434662553575
+    },
+    "f1-gb-sem-clipping": {
+      "threshold": 0.43,
+      "pooled_out_of_fold_f1_at_threshold": 0.744261119081779,
+      "mean_cv_f1_at_0_5": 0.7395073354868346,
+      "mean_cv_f1_using_prior_folds": 0.7402396649190301,
+      "holdout_f1_at_threshold": 0.7898493259318001,
+      "holdout_precision": 0.7345132743362832,
+      "holdout_recall": 0.8542024013722127,
+      "holdout_roc_auc": 0.8030347352418438
+    },
+    "f1-xgb-sem-selecao": {
+      "threshold": 0.45,
+      "pooled_out_of_fold_f1_at_threshold": 0.7480714957666981,
+      "mean_cv_f1_at_0_5": 0.7408501943277752,
+      "mean_cv_f1_using_prior_folds": 0.7448276979452213,
+      "holdout_f1_at_threshold": 0.782608695652174,
+      "holdout_precision": 0.7779661016949152,
+      "holdout_recall": 0.7873070325900514,
+      "holdout_roc_auc": 0.8182261402972242
+    },
+    "f1-r2-ensemble-v28-v29": {
+      "threshold": 0.44,
+      "pooled_out_of_fold_f1_at_threshold": 0.7486218302094818,
+      "mean_cv_f1_at_0_5": 0.7396771747410262,
+      "mean_cv_f1_using_prior_folds": 0.7447729412925617,
+      "holdout_f1_at_threshold": 0.7947238252267106,
+      "holdout_precision": 0.765079365079365,
+      "holdout_recall": 0.8267581475128645,
+      "holdout_roc_auc": 0.8135102672180338
+    }
+  }
+}
