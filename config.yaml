@@ -105,7 +105,7 @@ outliers:
   factor: 1.5
   lower: 0.01          # quantile only
   upper: 0.99
-  columns: [Total Bruto, Custo, N_ Detalhes, prior_total_spend, spend_365d]
+  columns: [Total Bruto, Custo, N_ Detalhes] #, prior_total_spend, spend_365d
 
 missing_values:
   enabled: True
@@ -163,7 +163,7 @@ cv:
 
 # Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
-  n_trials: 30
+  n_trials: 45
   top_k: 3                 # compare: number of models tuned in stage 2
   search_spaces:
     classification:
@@ -246,7 +246,7 @@ tuning:
         model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
-  model: random_forest   # tuned in compare: CV F1 0.735, best ROC-AUC
+  model: hist_gradient_boosting   # tuned in compare: CV F1 0.735, best ROC-AUC
   candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
                adaboost, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [logistic_regression, knn, naive_bayes]
@@ -269,7 +269,7 @@ classification:
     booster_n_estimators: 100   # trees of the selector's gradient boosting
 
 regression:
-  model: random_forest   # tuned in compare: CV MAE 1250
+  model: hist_gradient_boosting   # tuned in compare: CV MAE 1250
   candidates: [ridge, decision_tree, random_forest, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [ridge]
   combine: expected_value   # expected_value (P(return) x spend) | hurdle
