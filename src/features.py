@@ -22,9 +22,14 @@ def feature_columns(config: dict) -> tuple[list[str], list[str]]:
 
 
 def make_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
-    """Clean, engineer and select the configured feature columns (same code for train, test and client)."""
+    """Build model inputs, retaining lookup keys only when the classifier needs customer history."""
     from src.preprocessing import engineer_features, select_and_type
 
     frame = clean(frame, config)
     frame = engineer_features(frame, config)
-    return select_and_type(frame, config)
+    inputs = select_and_type(frame, config)
+    if config.get("classification", {}).get("history", {}).get("enabled"):
+        for key in ("customer_id", "date"):
+            column = config["columns"][key]
+            inputs[column] = frame.get(column, pd.NA)
+    return inputs

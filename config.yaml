@@ -64,6 +64,7 @@ features:
     - custo_ratio
     - freq_ratio_30_to_90
     - freq_ratio_90_to_365
+    # - frequency_trend   # purchases in the last 90 days minus the preceding 90 days
     - spend_ratio_90_to_365
     - recent_vs_historical_ticket
     - purchases_per_tenure_year
@@ -248,6 +249,12 @@ tuning:
         model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
+  history:
+    enabled: false   # add customer_repeat_rate inside each training fold
+    horizon_days: 90 # label window, independent of the validation gap
+    last_n: null     # null uses all eligible purchases
+    prior: 0.5       # also used when no completed window is available
+    smoothing: 0     # weight of the prior in equivalent purchases
   model: xgboost   # params tuned by `train --tune` (run of 2026-12-11): CV F1 0.744, holdout F1 0.781
   candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
                adaboost, gradient_boosting, hist_gradient_boosting, xgboost]

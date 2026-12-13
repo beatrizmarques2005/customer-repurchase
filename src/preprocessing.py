@@ -76,7 +76,7 @@ def _safe_div(numerator: pd.Series, denominator: pd.Series) -> pd.Series:
 
 
 def add_new_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
-    """Add ratios that describe the purchase relative to the customer's own history."""
+    """Add purchase ratios and, when selected, the change in frequency across two 90-day windows."""
     frame = frame.copy()
     required = [
         "purchase_count_30d", "purchase_count_90d", "purchase_count_365d", "spend_90d", "spend_365d",
@@ -87,6 +87,10 @@ def add_new_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     ]
     for c in required:
         frame[c] = _numeric(frame, c)
+
+    if "frequency_trend" in config["features"]["numeric"]:
+        previous = _numeric(frame, "purchase_count_180d") - frame["purchase_count_90d"]
+        frame["frequency_trend"] = frame["purchase_count_90d"] - previous
 
     # A ratio is 0 when the longer window has no activity.
     frame["freq_ratio_30_to_90"] = _safe_div(frame["purchase_count_30d"], frame["purchase_count_90d"]).fillna(0)
@@ -278,9 +282,11 @@ def _numeric_steps(options: dict, log: bool = False) -> list[tuple[str, BaseEsti
     return steps
 
 
-def make_preprocessor(config: dict) -> ColumnTransformer:
-    """Unfitted ColumnTransformer: optional log1p, imputation and scaling of numeric columns; encoding of categoricals."""
+def make_preprocessor(config: dict, include_history: bool = False) -> ColumnTransformer:
+    """Prepare numeric and categorical features, including the repeat rate only after the history step."""
     numeric, categorical = feature_columns(config)
+    if include_history:
+        numeric.append("customer_repeat_rate")
     options = config["preprocessing"]
     log_columns = [c for c in options.get("log1p_columns", []) if c in numeric] if options.get("log1p") else []
     plain_columns = [c for c in numeric if c not in log_columns]
