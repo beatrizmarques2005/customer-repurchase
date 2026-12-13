@@ -6,7 +6,10 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import pandas as pd
 from sklearn.pipeline import Pipeline
+
+from src.data import path
 
 # Main models are models/<prefix>.joblib; every run is models/<prefix>_<name>.joblib.
 PREFIX = {"classification": "classifier", "regression": "regressor"}
@@ -70,6 +73,42 @@ def save_report(report: dict, file: Path) -> None:
     """Write a run report as indented JSON, creating the folder if needed."""
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(json.dumps(report, indent=2, default=_to_json) + "\n", encoding="utf-8")
+
+
+def comparison_row(report: dict) -> dict:
+    """One row of ``results/<task>_model_comparison.csv`` from a run report: CV validation means and train means."""
+    cv = pd.DataFrame(report["cv"]).set_index("metric")
+    row = {"run_name": report["run_name"], "model": report["model"],
+           "stage": "tuned" if report.get("tuned") else "default"}
+    row.update(cv["mean_val"].to_dict())
+    row.update({f"{metric}_train": value for metric, value in cv["mean_train"].items()})
+    row["seconds"] = report.get("seconds")
+    row["best_params"] = json.dumps(report.get("best_params", {}))
+    return row
+
+
+def add_to_comparison(config: dict, root: Path, task: str, rows: list[dict]) -> None:
+    """Add rows to ``results/<task>_model_comparison.csv``, the history of every ``train`` and ``compare`` run.
+
+    The file keeps the columns it already has (extra ``<metric>_train`` values are dropped). A row whose
+    ``run_name``, ``model`` and ``stage`` are already there is skipped. Sorted by the selection metric.
+    """
+    file = path(config, root, "results_dir") / f"{task}_model_comparison.csv"
+    metric = config["cv"][task]["selection_metric"]
+    name = metric.removeprefix("neg_")
+    new = pd.DataFrame(rows)
+    if file.exists():
+        old = pd.read_csv(file, float_precision="round_trip")   # the default parser can change the last digit
+        table = pd.concat([old, new], ignore_index=True)[old.columns]
+    else:
+        table = new[[c for c in new.columns if not c.endswith("_train") or c == f"{name}_train"]]
+    table = table.drop_duplicates(["run_name", "model", "stage"], keep="first")
+    # Older reports have no "seconds", so some cells are empty. With empty cells pandas turns an integer
+    # column into float and writes 346 as 346.0; "Int64" is pandas' integer type that allows empty cells.
+    table = table.astype({"seconds": "Int64"})
+    table = table.sort_values(name, ascending=metric.startswith("neg_"), kind="stable")
+    file.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(file, index=False)
 
 
 def load_run(models_dir: Path, reports_dir: Path, task: str, name: str) -> tuple[Pipeline, dict]:

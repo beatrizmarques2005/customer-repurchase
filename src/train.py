@@ -1,5 +1,6 @@
 """Train, evaluate and save the classifier and the regressor."""
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 
@@ -11,7 +12,8 @@ from src.evaluate import best_threshold, evaluate, holdout_scores, holdout_split
 from src.features import make_features
 from src.models import make_pipeline
 from src.preprocessing import clean_training_rows
-from src.results import check_name, main_model_file, make_report, run_files, run_name, save_report
+from src.results import (add_to_comparison, check_name, comparison_row, main_model_file, make_report, run_files,
+                         run_name, save_report)
 from src.tuning import tune
 
 def task_data(frame: pd.DataFrame, config: dict, task: str):
@@ -38,7 +40,8 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
     final fit on all eligible rows.
 
     Every run saves ``models/<run>.joblib`` and ``results/reports/<run>.json``, where ``<run>`` is
-    ``classifier_<name>`` / ``regressor_<name>`` (or ``<algorithm>_<date>_<time>`` without ``--name``).
+    ``classifier_<name>`` / ``regressor_<name>`` (or ``<algorithm>_<date>_<time>`` without ``--name``),
+    and adds a row to ``results/<task>_model_comparison.csv``.
     Only with ``final`` it also replaces the main models used by ``predict`` and the app
     (``classifier.joblib``, ``regressor.joblib``, ``threshold.json``), ``results/<task>_cv.csv`` and
     ``results/run_report.json``. An existing run name is an error, checked before any training.
@@ -62,6 +65,7 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
     report = json.loads(report_path.read_text(encoding="utf-8")) if report_path.exists() else {}
 
     for task in tasks:
+        start = time.time()
         x, y, dates, dev, hold = task_data(frame, config, task)
         x_dev, y_dev, dates_dev = x[dev], y[dev], dates[dev]
 
@@ -87,7 +91,8 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
         pipeline.fit(x, y)
 
         summary = {"rows": len(x), "dev_rows": int(dev.sum()), "holdout_rows": int(hold.sum()),
-                   "tuned": do_tune, "best_params": best, "cv": cv_table.to_dict(orient="records")}
+                   "tuned": do_tune, "best_params": best, "cv": cv_table.to_dict(orient="records"),
+                   "seconds": round(time.time() - start)}
         if threshold is not None:
             summary["threshold"] = threshold
             summary["holdout_f1_at_threshold"] = holdout.get("f1_at_threshold")
@@ -107,7 +112,9 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
         if task == "classification" and threshold is None:
             run_info["threshold"] = float(config["threshold"])
         save_report(run_info, report_file)
-        print(f"saved: {model_file.relative_to(root)} and {report_file.relative_to(root)}")
+        add_to_comparison(config, root, task, [comparison_row(run_info)])
+        print(f"saved: {model_file.relative_to(root)} and {report_file.relative_to(root)}, row added to "
+              f"{(results_dir / f'{task}_model_comparison.csv').relative_to(root)}")
 
         # Only with --final: the main model and the files that describe it.
         if final:

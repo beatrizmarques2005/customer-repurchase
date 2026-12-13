@@ -44,7 +44,7 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 
 | Command | What it does |
 |---|---|
-| `python main.py compare --task all` | Cross-validates every candidate model, tunes the best `tuning.top_k` and writes `results/<task>_model_comparison.csv` (slow; used to choose `<task>.model`) |
+| `python main.py compare --task all` | Cross-validates every candidate model, tunes the best `tuning.top_k` and adds its rows to `results/<task>_model_comparison.csv`, the history where every `train` run also adds a row (slow; used to choose `<task>.model`) |
 | `python main.py train --task all --final` | Trains the classifier and the regressor (returning customers only) and makes them the main models in `models/`, used by `predict`, `client`, `explain` and the app |
 | `python main.py train --task all --final --tune` | Same, with Optuna tuning before the final fit |
 | `python main.py predict` | Writes `outputs/submission.csv` (Kaggle) and `outputs/regression_predictions.csv` (predicted returners) |

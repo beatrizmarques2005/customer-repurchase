@@ -2,14 +2,16 @@
 import copy
 import json
 import time
+from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 
-from src.data import path, purchases
+from src.data import purchases
 from src.evaluate import evaluate
 from src.models import make_pipeline
 from src.preprocessing import clean_training_rows
+from src.results import add_to_comparison
 from src.train import task_data
 from src.tuning import tune
 
@@ -19,11 +21,11 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
     Stage 2: tune the ``top_k`` best with Optuna and cross-validate them again with the best parameters.
 
     Everything uses the development rows only (the holdout stays untouched) and the same temporal
-    splits, so the scores are comparable. Writes ``results/<task>_model_comparison.csv``.
+    splits, so the scores are comparable. Adds its rows, all with ``run_name`` ``compare_<date>_<time>``,
+    to ``results/<task>_model_comparison.csv`` without removing earlier ones.
     """
     frame = clean_training_rows(purchases(config, root, "train"), config)
-    results_dir = path(config, root, "results_dir")
-    results_dir.mkdir(parents=True, exist_ok=True)
+    run = f"compare_{datetime.now():%Y%m%d_%H%M%S}"
     top_k = top_k or config["tuning"].get("top_k", 3)
     tasks = ["classification", "regression"] if selected == "all" else [selected]
     for task in tasks:
@@ -46,16 +48,16 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
                 if tuned:
                     best, _ = tune(cfg, task, x_dev, y_dev, dates_dev)
                 table = evaluate(make_pipeline(cfg, task).set_params(**best), x_dev, y_dev, cfg, task, dates_dev)
-                row = {"model": name, "stage": stage}
+                row = {"run_name": run, "model": name, "stage": stage}
                 row.update(table.set_index("metric")["mean_val"].to_dict())
-                row[f"{name_in_table}_train"] = table.set_index("metric").loc[name_in_table, "mean_train"]
+                row.update({f"{m}_train": v for m, v in table.set_index("metric")["mean_train"].items()})
                 row["seconds"] = round(time.time() - start)
                 row["best_params"] = json.dumps(best)
                 rows.append(row)
                 print(f"{task} | {stage:7s} | {name:24s} | {name_in_table} = {row[name_in_table]:.4f}", flush=True)
 
         comparison = pd.DataFrame(rows).sort_values(name_in_table, ascending=not higher_is_better)
-        comparison.to_csv(results_dir / f"{task}_model_comparison.csv", index=False)
+        add_to_comparison(config, root, task, rows)
         winner = comparison.iloc[0]
         print(f"\n{task}: best = {winner['model']} ({winner['stage']}, {name_in_table} = {winner[name_in_table]:.4f})\n"
               f"Set {task}.model: {winner['model']} in config.yaml and run `python main.py train --tune`.\n")

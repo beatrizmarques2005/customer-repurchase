@@ -1,14 +1,54 @@
-model,stage,f1,roc_auc,accuracy,f1_train,seconds,best_params
-oblique_random_forest,tuned,0.743026271081954,0.7696446967622042,0.7048587570621467,0.7386934065494786,346,"{""model__n_estimators"": 164, ""model__estimator__project__n_components"": 30, ""model__estimator__tree__max_depth"": 8, ""model__estimator__tree__min_samples_leaf"": 94}"
-knn,tuned,0.7379622641879593,0.7741510431639933,0.7089265536723164,1.0,303,"{""model__n_neighbors"": 137, ""model__weights"": ""distance""}"
-random_forest,tuned,0.7349448324704644,0.7823580080868541,0.7193220338983052,0.75039198533499,346,"{""model__n_estimators"": 198, ""model__max_depth"": 6, ""model__min_samples_leaf"": 21, ""model__max_features"": 0.3}"
-random_forest,default,0.7330475576106079,0.7817627456321253,0.7148022598870056,0.8172410411926796,11,{}
-oblique_random_forest,default,0.732249681275724,0.7646384268267703,0.696045197740113,0.8961628697080546,17,{}
-knn,default,0.7309010962505623,0.767459036174263,0.7001129943502825,0.7401367419015259,10,{}
-adaboost,default,0.7296125881010822,0.7748430368489367,0.7096045197740113,0.7250996853973375,12,{}
-gradient_boosting,default,0.7256126874045453,0.7657165253466226,0.7010169491525424,0.79640870802692,13,{}
-xgboost,default,0.7233366087250359,0.7676969307948486,0.7005649717514124,0.8652875665384634,12,{}
-logistic_regression,default,0.7188549934615236,0.7746574443700157,0.7114124293785311,0.7035910666530728,9,{}
-hist_gradient_boosting,default,0.7063332140490168,0.7653218043036228,0.6944632768361583,0.8842979625204824,20,{}
-decision_tree,default,0.6911620288530574,0.7282343558413144,0.6784180790960452,0.7364052733185484,9,{}
-naive_bayes,default,0.5855958943578876,0.7603391745746826,0.6537853107344633,0.5032236078631127,9,{}
+run_name,model,stage,f1,roc_auc,accuracy,f1_train,seconds,best_params
+classifier_full-gradient_boosting,gradient_boosting,tuned,0.7449227930262061,0.7768767918906027,0.7134463276836158,0.7348161550221695,,"{""model__n_estimators"": 89, ""model__learning_rate"": 0.01866087260983082, ""model__max_depth"": 2, ""model__min_samples_leaf"": 10, ""model__subsample"": 0.6049206293088825}"
+classifier_xgboost_20261211_180751,xgboost,tuned,0.7441219729861093,0.7755030034976811,0.7041807909604519,0.7651806007766848,,"{""model__n_estimators"": 143, ""model__learning_rate"": 0.010275037017650224, ""model__max_depth"": 4, ""model__min_child_weight"": 1.6909973146392272, ""model__subsample"": 0.7416108826641266, ""model__colsample_bytree"": 0.6072046511293231, ""model__reg_lambda"": 2.7965288260677506}"
+classifier_xgboost_20261213_122301,xgboost,default,0.7439678107196522,0.7762228733204644,0.704180790960452,0.7652589268726555,,{}
+classifier_f1-gb-compacto,gradient_boosting,tuned,0.743522447666672,0.7781879403658547,0.7109604519774011,0.7430962996949411,,"{""model__n_estimators"": 42, ""model__learning_rate"": 0.08770710510765123, ""model__max_depth"": 2, ""model__min_samples_leaf"": 96, ""model__subsample"": 0.6526415617607026}"
+compare_20261205,oblique_random_forest,tuned,0.743026271081954,0.7696446967622042,0.7048587570621467,0.7386934065494786,346,"{""model__n_estimators"": 164, ""model__estimator__project__n_components"": 30, ""model__estimator__tree__max_depth"": 8, ""model__estimator__tree__min_samples_leaf"": 94}"
+classifier_full-oblique_random_forest,oblique_random_forest,tuned,0.742692023017405,0.7680707713180939,0.704858757062147,0.7311560623501105,,"{""model__n_estimators"": 213, ""model__estimator__project__n_components"": 14, ""model__estimator__tree__max_depth"": 6, ""model__estimator__tree__min_samples_leaf"": 97}"
+classifier_f1-r2-gb-10-com-clipping,gradient_boosting,default,0.7421514542686631,0.7751982652354912,0.7100564971751412,0.7629495323018257,,{}
+classifier_full-xgboost,xgboost,tuned,0.742018484414923,0.7778415203291988,0.7100564971751413,0.7379695457420181,,"{""model__n_estimators"": 152, ""model__learning_rate"": 0.02009098651386845, ""model__max_depth"": 2, ""model__min_child_weight"": 1.0599658514755224, ""model__subsample"": 0.7959390464415639, ""model__colsample_bytree"": 0.8977090928909148, ""model__reg_lambda"": 3.219686473870314}"
+classifier_full-adaboost,adaboost,tuned,0.7420095049081714,0.7733427926034521,0.7082485875706215,0.7506910573277528,,"{""model__n_estimators"": 203, ""model__learning_rate"": 0.09831550957755791, ""model__estimator__max_depth"": 3}"
+classifier_f1-xgb-sem-selecao,xgboost,default,0.7408501943277752,0.7816887688767545,0.7118644067796611,0.7427975635583585,,{}
+classifier_f1-gb-selecao-3-votos,gradient_boosting,default,0.7404710994183101,0.7707951386515262,0.6987570621468927,0.7468024723749476,,{}
+classifier_teste-gradient_boosting,gradient_boosting,tuned,0.7399372248695574,0.7702953742656617,0.7016949152542372,0.7566550480674461,,"{""model__n_estimators"": 7, ""model__learning_rate"": 0.2536999076681772, ""model__max_depth"": 4, ""model__min_samples_leaf"": 59, ""model__subsample"": 0.6624074561769746}"
+classifier_f1-r2-gb-10-sem-clipping,gradient_boosting,default,0.7399363363210429,0.7766055924403433,0.7075706214689266,0.7586864092846278,,{}
+classifier_f1-gb-sem-clipping,gradient_boosting,default,0.7395073354868346,0.7718112605181017,0.7025988700564972,0.7540596955978355,,{}
+compare_20261205,knn,tuned,0.7379622641879593,0.7741510431639933,0.7089265536723164,1.0,303,"{""model__n_neighbors"": 137, ""model__weights"": ""distance""}"
+classifier_full-knn,knn,tuned,0.7377732719651762,0.7731473676683105,0.704180790960452,0.7133036431926724,,"{""model__n_neighbors"": 109, ""model__weights"": ""uniform""}"
+classifier_full-logistic_regression,logistic_regression,tuned,0.7374751401471242,0.7772916228072801,0.7154802259887006,0.6824094407785287,,"{""model__C"": 0.0013390144347031345}"
+classifier_f1-r2-gb-5-sem-clipping,gradient_boosting,default,0.7366400964860098,0.7687558742003028,0.696045197740113,0.7505088125603033,,{}
+classifier_teste-logistic_regression-tune-5f,logistic_regression,tuned,0.7358727903258492,0.778643904762742,0.71909604519774,0.696894835571409,,"{""model__C"": 0.017670169402947963}"
+classifier_teste-adaboost,adaboost,tuned,0.7358615442655203,0.7624661280189154,0.7032768361581921,0.7493607628922966,,"{""model__n_estimators"": 7, ""model__learning_rate"": 0.7969454818643931, ""model__estimator__max_depth"": 3}"
+classifier_teste-knn,knn,tuned,0.7355656465683889,0.7688837875885475,0.7028248587570621,0.7335322832242868,,"{""model__n_neighbors"": 37, ""model__weights"": ""uniform""}"
+classifier_f1-r2-gb-5-com-clipping,gradient_boosting,default,0.7352145675498086,0.7665082091356512,0.6951412429378532,0.7518125953345908,,{}
+compare_20261205,random_forest,tuned,0.7349448324704644,0.7823580080868541,0.7193220338983052,0.75039198533499,346,"{""model__n_estimators"": 198, ""model__max_depth"": 6, ""model__min_samples_leaf"": 21, ""model__max_features"": 0.3}"
+classifier_f1-r2-gb-15-com-clipping,gradient_boosting,default,0.7345793108719885,0.7726770111672431,0.703276836158192,0.7707245444038376,,{}
+classifier_f1-r2-gb-15-sem-clipping,gradient_boosting,default,0.7344601220095515,0.7722991221558461,0.7012429378531072,0.7687350589766349,,{}
+classifier_full-hist_gradient_boosting,hist_gradient_boosting,tuned,0.7342831001226162,0.7746886843595269,0.7161581920903956,0.7576729450066052,,"{""model__max_iter"": 58, ""model__learning_rate"": 0.03925031372259428, ""model__max_leaf_nodes"": 16, ""model__min_samples_leaf"": 70, ""model__l2_regularization"": 0.026408083948468747}"
+classifier_f1-gb-sem-selecao,gradient_boosting,default,0.7341353432708628,0.7712130562066338,0.6994350282485875,0.7575688639951939,,{}
+classifier_full-random_forest,random_forest,tuned,0.7331782315072972,0.777342222795693,0.7157062146892655,0.7661479090711787,,"{""model__n_estimators"": 353, ""model__max_depth"": 6, ""model__min_samples_leaf"": 5, ""model__max_features"": ""sqrt""}"
+compare_20261205,random_forest,default,0.7330475576106079,0.7817627456321253,0.7148022598870056,0.8172410411926796,11,{}
+compare_20261205,oblique_random_forest,default,0.732249681275724,0.7646384268267703,0.696045197740113,0.8961628697080546,17,{}
+classifier_hist_gradient_boosting_20261209_114733,hist_gradient_boosting,tuned,0.7320797094436752,0.7700940561317897,0.7143502824858757,0.7390510203403415,,"{""model__max_iter"": 79, ""model__learning_rate"": 0.01093015909427473, ""model__max_leaf_nodes"": 17, ""model__min_samples_leaf"": 58, ""model__l2_regularization"": 4.3651690077217645e-06}"
+classifier_teste-oblique_random_forest,oblique_random_forest,tuned,0.7319853990488412,0.7579075930618583,0.6926553672316385,0.7834034282820627,,"{""model__n_estimators"": 7, ""model__estimator__project__n_components"": 29, ""model__estimator__tree__max_depth"": 12, ""model__estimator__tree__min_samples_leaf"": 29}"
+compare_20261205,knn,default,0.7309010962505623,0.767459036174263,0.7001129943502825,0.7401367419015259,10,{}
+classifier_hist_gradient_boosting_20261211_172250,hist_gradient_boosting,tuned,0.7302404609254888,0.7643419898372665,0.711412429378531,0.7519764578828174,,"{""model__max_iter"": 68, ""model__learning_rate"": 0.011984065257771, ""model__max_leaf_nodes"": 21, ""model__min_samples_leaf"": 42, ""model__l2_regularization"": 1.4458669839451623e-06}"
+classifier_f1-hgb-sem-selecao,hist_gradient_boosting,default,0.730169731076958,0.7818721327543183,0.7159322033898305,0.7756869281754668,,{}
+classifier_teste-logistic_regression-tune,logistic_regression,tuned,0.7298137068069921,0.7818418690906683,0.7137860030930051,0.6978330832416167,,"{""model__C"": 0.017670169402947963}"
+compare_20261205,adaboost,default,0.7296125881010822,0.7748430368489367,0.7096045197740113,0.7250996853973375,12,{}
+classifier_full-decision_tree,decision_tree,tuned,0.7286528017267025,0.7544874659287477,0.695819209039548,0.7138733501240411,,"{""model__max_depth"": 11, ""model__min_samples_leaf"": 134, ""model__criterion"": ""entropy""}"
+classifier_f1-hgb-sem-selecao-nem-clipping,hist_gradient_boosting,default,0.7278081478979643,0.7820629273488644,0.7136723163841808,0.7761570061348531,,{}
+compare_20261205,gradient_boosting,default,0.7256126874045453,0.7657165253466226,0.7010169491525424,0.79640870802692,13,{}
+classifier_teste-hist_gradient_boosting,hist_gradient_boosting,tuned,0.725433925536143,0.7715886347206237,0.7062146892655368,0.7558818694017689,,"{""model__max_iter"": 6, ""model__learning_rate"": 0.2536999076681772, ""model__max_leaf_nodes"": 29, ""model__min_samples_leaf"": 75, ""model__l2_regularization"": 1.2363188277052228e-05}"
+classifier_teste-logistic_regression,logistic_regression,default,0.724721083165496,0.7809408021815664,0.7120282183746288,0.7014662518523828,,{}
+classifier_teste-xgboost,xgboost,tuned,0.7239609254281911,0.7589281278379931,0.6858757062146893,0.7961162737536525,,"{""model__n_estimators"": 7, ""model__learning_rate"": 0.2536999076681772, ""model__max_depth"": 7, ""model__min_child_weight"": 6.009974718380312, ""model__subsample"": 0.6624074561769746, ""model__colsample_bytree"": 0.5779972601681014, ""model__reg_lambda"": 0.0017073967431528124}"
+classifier_teste-random_forest,random_forest,tuned,0.7234897510892959,0.7652976316796022,0.7048587570621468,0.7750954453705355,,"{""model__n_estimators"": 9, ""model__max_depth"": 6, ""model__min_samples_leaf"": 8, ""model__max_features"": 0.5}"
+compare_20261205,xgboost,default,0.7233366087250359,0.7676969307948486,0.7005649717514124,0.8652875665384634,12,{}
+classifier_f1-logistica-log1p,logistic_regression,default,0.7226396337850326,0.7751094652684392,0.7073446327683616,0.7100891342025003,,{}
+classifier_teste-decision_tree,decision_tree,tuned,0.7210460866366486,0.748999002649297,0.6951412429378531,0.7091776323565525,,"{""model__max_depth"": 6, ""model__min_samples_leaf"": 166, ""model__criterion"": ""gini""}"
+compare_20261205,logistic_regression,default,0.7188549934615236,0.7746574443700157,0.7114124293785311,0.7035910666530728,9,{}
+compare_20261205,hist_gradient_boosting,default,0.7063332140490168,0.7653218043036228,0.6944632768361583,0.8842979625204824,20,{}
+compare_20261205,decision_tree,default,0.6911620288530574,0.7282343558413144,0.6784180790960452,0.7364052733185484,9,{}
+classifier_full-naive_bayes,naive_bayes,tuned,0.6903146132368575,0.7671343857974187,0.7010169491525424,0.586295571578416,,"{""model__var_smoothing"": 5.564180225431389e-09}"
+classifier_teste-naive_bayes,naive_bayes,tuned,0.6594024308356874,0.7587462482353262,0.6827118644067797,0.5643132167961267,,"{""model__var_smoothing"": 5.564180225431389e-09}"
+compare_20261205,naive_bayes,default,0.5855958943578876,0.7603391745746826,0.6537853107344633,0.5032236078631127,9,{}
