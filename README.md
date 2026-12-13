@@ -59,6 +59,8 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 The spend is predicted only for purchases the classifier says will return (0 otherwise). With `regression.combine: expected_value` it is the probability of returning times the spend predicted for a returning customer.
 
 > 🖥️ **App:** the commercial-team interface is online at https://customer-repurchase.streamlit.app/
+>
+> ⚠️ **AI disclaimer:** the app was developed with the help of generative AI tools. Its predictions, explanations and recommended actions come from machine-learning models trained on historical data: they are estimates that can be wrong and should support, not replace, the commercial team's judgment.
 
 ### Saving and comparing runs
 

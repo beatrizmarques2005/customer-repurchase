@@ -94,6 +94,7 @@ def apply_page_style() -> None:
 .ets-rule {{ height: 3px; width: 64px; background: {ORANGE}; border-radius: 2px; margin: 0 0 .8rem 0; }}
 .ets-footer {{ color: {c['muted']}; font-size: .8rem; text-align: center; padding: 1.5rem 0 .5rem 0;
               border-top: 1px solid {c['grid']}; margin-top: 2rem; }}
+.ets-disclaimer {{ max-width: 760px; margin: .6rem auto 0 auto; font-size: .76rem; line-height: 1.45; }}
 [data-testid="stMetricValue"] {{ font-size: 1.8rem; }}
 @media (max-width: 640px) {{
     .block-container {{ padding-top: 3.6rem; padding-left: 1rem; padding-right: 1rem; }}
@@ -151,7 +152,15 @@ def footer() -> None:
     st.markdown(
         '<div class="ets-footer">Everything &amp; Then Some, Ltd. · '
         f'{tr("Repurchase Intelligence", "Inteligência de Recompra")} · '
-        f'{tr("Group 10", "Grupo 10")} · Exploratory Topics in AI 2026/27 · NOVA IMS</div>',
+        f'{tr("Group 10", "Grupo 10")} · Exploratory Topics in AI 2026/27 · NOVA IMS'
+        '<div class="ets-disclaimer">⚠️ '
+        + tr("<b>AI disclaimer:</b> this app was developed with the help of generative AI tools. Its predictions, "
+             "explanations and recommended actions come from machine-learning models trained on historical data: "
+             "they are estimates that can be wrong and should support, not replace, the commercial team's judgment.",
+             "<b>Aviso sobre IA:</b> esta app foi desenvolvida com a ajuda de ferramentas de IA generativa. As previsões, "
+             "explicações e ações recomendadas vêm de modelos de machine learning treinados com dados históricos: são "
+             "estimativas que podem estar erradas e devem apoiar, não substituir, a decisão da equipa comercial.")
+        + '</div></div>',
         unsafe_allow_html=True,
     )
 
