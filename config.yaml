@@ -253,6 +253,11 @@ classification:
                adaboost, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [logistic_regression, knn, naive_bayes]
   params:
+    # Set classification.model to soft_voting to average member probabilities.
+    # Members reuse their parameters below and only those listed in scale are standardised.
+    soft_voting:
+      members: [hist_gradient_boosting, gradient_boosting]
+      weights: null   # equal by default, or one weight per member in the same order
     logistic_regression:    {max_iter: 2000, class_weight: balanced}
     knn:                    {n_neighbors: 25}
     naive_bayes:            {}

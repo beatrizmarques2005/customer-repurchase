@@ -17,6 +17,7 @@ from sklearn.ensemble import (
     HistGradientBoostingRegressor,
     RandomForestClassifier,
     RandomForestRegressor,
+    VotingClassifier,
 )
 from sklearn.feature_selection import SelectorMixin
 from sklearn.linear_model import Lasso, LogisticRegression, Ridge
@@ -159,17 +160,44 @@ class VoteSelector(SelectorMixin, BaseEstimator):
         return self.support_
 
 
-def make_pipeline(config: dict, task: str) -> Pipeline:
-    """Unfitted pipeline for ``config[task].model``.
-
-    missing -> outliers (optional) -> prep -> select (optional) -> scale (``<task>.scale``) -> model.
-    """
-    spec = config[task]
+def _estimator(config: dict, task: str, name: str) -> BaseEstimator:
+    """Build a single estimator with its configured parameters and seed."""
     registry = CLASSIFIERS if task == "classification" else REGRESSORS
-    name = spec["model"]
-    params = dict(spec["params"].get(name, {}))
+    params = dict(config[task]["params"].get(name, {}))
     if name in STOCHASTIC:
         params.setdefault("random_state", config["seed"])
+    return registry[name](**params)
+
+
+def _soft_voting(config: dict) -> VotingClassifier:
+    """Average class probabilities after applying each member's own scaling inside the fold."""
+    spec = config["classification"]
+    options = spec["params"]["soft_voting"]
+    members = options["members"]
+    if len(members) < 2 or len(set(members)) != len(members):
+        raise ValueError("soft_voting requires at least two distinct classifiers")
+    weights = options.get("weights")
+    if weights is not None and (len(weights) != len(members) or not np.isfinite(weights).all()
+                                or min(weights) < 0 or sum(weights) <= 0):
+        raise ValueError("Use one non-negative weight per classifier with a positive total")
+    estimators = []
+    for name in members:
+        if name not in CLASSIFIERS:
+            raise ValueError(f"Unknown soft_voting member: {name!r}")
+        model = _estimator(config, "classification", name)
+        if name in spec.get("scale", []):
+            model = sk_make_pipeline(StandardScaler(), model)
+        estimators.append((name, model))
+    return VotingClassifier(estimators=estimators, voting="soft", weights=weights)
+
+
+def make_pipeline(config: dict, task: str) -> Pipeline:
+    """Build an unfitted pipeline with shared preprocessing and optional feature selection.
+
+    Soft voting applies scaling per member. Single models keep their own pipeline scale step.
+    """
+    spec = config[task]
+    name = spec["model"]
     steps = [("missing", make_missing_handler(config))]
     if (config.get("outliers") or {}).get("enabled", False):
         steps.append(("outliers", OutlierClipper(config)))
@@ -179,7 +207,11 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
         # Every key except "enabled" is a VoteSelector argument.
         selector_params = {key: value for key, value in sel_cfg.items() if key != "enabled"}
         steps.append(("select", VoteSelector(task=task, random_state=config["seed"], **selector_params)))
-    if name in spec.get("scale", []):
-        steps.append(("scale", StandardScaler()))
-    steps.append(("model", registry[name](**params)))
+    if task == "classification" and name == "soft_voting":
+        model = _soft_voting(config)
+    else:
+        if name in spec.get("scale", []):
+            steps.append(("scale", StandardScaler()))
+        model = _estimator(config, task, name)
+    steps.append(("model", model))
     return Pipeline(steps)
