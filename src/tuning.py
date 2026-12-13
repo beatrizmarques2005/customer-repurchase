@@ -1,6 +1,10 @@
 """Optuna search over configured pipeline parameters."""
+import tempfile
+from contextlib import nullcontext
+
 import optuna
 import pandas as pd
+from joblib import Memory
 from sklearn.model_selection import cross_val_score
 
 from src.evaluate import splitter
@@ -12,6 +16,8 @@ def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series, dates: pd.Serie
 
     ``<model>`` is the one set in ``config[task].model``. Each trial is scored by the mean CV value
     of ``cv.<task>.selection_metric``, with the same splitter as ``evaluate``.
+    With ``tuning.cache_enabled``, all trials share one joblib cache in a temporary folder (removed at
+    the end, even on error): a step before the model is refitted only when its fold data or parameters change.
     """
     model = config[task]["model"]
     search_space = config["tuning"]["search_spaces"][task].get(model)
@@ -34,9 +40,14 @@ def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series, dates: pd.Serie
             else:
                 raise ValueError(f"Unknown search space type: {kind}")
         pipeline = make_pipeline(config, task).set_params(**params)
+        pipeline.memory = memory
         return cross_val_score(pipeline, x, y, cv=splits, scoring=scoring,
                                error_score="raise", n_jobs=1).mean()
 
-    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=config["seed"]))
-    study.optimize(objective, n_trials=config["tuning"]["n_trials"])
+    cache = (tempfile.TemporaryDirectory(prefix="tuning_cache_")
+             if config["tuning"].get("cache_enabled", False) else nullcontext())
+    with cache as cache_dir:
+        memory = Memory(cache_dir, verbose=0) if cache_dir else None
+        study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=config["seed"]))
+        study.optimize(objective, n_trials=config["tuning"]["n_trials"])
     return study.best_params, study.best_value

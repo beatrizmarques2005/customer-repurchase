@@ -165,6 +165,7 @@ cv:
 tuning:
   n_trials: 30
   top_k: 3                 # compare: number of models tuned in stage 2
+  cache_enabled: False     # reuse fitted preprocessing/selection steps across trials (temporary joblib cache per study)
   search_spaces:
     classification:
       logistic_regression:
