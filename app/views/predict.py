@@ -400,7 +400,7 @@ def render() -> None:
         probability, decision, spend = result["out"]
         earlier = da.history_of(result["inputs"]["customer_id"])
         earlier = earlier[earlier["purchase_date"] < pd.Timestamp(result["inputs"]["purchase_date"])]
-        low, high = da.spend_range(result["frame"])
+        band = da.spend_range(result["frame"])   # None when the regressor is not a forest
 
         k1, k2 = st.columns(2)
         with k1:
@@ -410,20 +410,22 @@ def render() -> None:
                         f'<div class="ets-hero">{probability:.0%}</div>{_meter(probability, cut)}'
                         f'<div style="margin-top:.5rem">{pill}</div></div>', unsafe_allow_html=True)
         with k2:
-            spread = tr(f"If they return, most likely between <b>{eur(low)}</b> and <b>{eur(high)}</b> "
-                        "(10th–90th percentile of the forest's trees).",
-                        f"Se voltar, muito provavelmente entre <b>{eur(low)}</b> e <b>{eur(high)}</b> "
-                        "(percentis 10–90 das árvores da floresta).")
+            spread = "" if band is None else "<br>" + tr(
+                f"If they return, most likely between <b>{eur(band[0])}</b> and <b>{eur(band[1])}</b> "
+                "(10th–90th percentile of the forest's trees).",
+                f"Se voltar, muito provavelmente entre <b>{eur(band[0])}</b> e <b>{eur(band[1])}</b> "
+                "(percentis 10–90 das árvores da floresta).")
             if decision:
                 if_returns = eur(spend / probability) if probability else "—"
                 body = (f'<div class="ets-hero">{eur(spend)}</div><div class="ets-sub" style="margin-top:.6rem">'
                         + tr(f"Expected value: probability × spend predicted if they return ({if_returns}).",
-                             f"Valor esperado: probabilidade × gasto previsto se voltar ({if_returns}).") + f"<br>{spread}</div>")
+                             f"Valor esperado: probabilidade × gasto previsto se voltar ({if_returns}).") + f"{spread}</div>")
             else:
                 body = ('<div class="ets-hero off">€0</div><div class="ets-sub" style="margin-top:.6rem">'
                         + tr("No spend is forecast below the threshold, so both answers stay coherent.",
                              "Abaixo do limiar não se prevê gasto, para que as duas respostas sejam coerentes.")
-                        + f"<br>{tr('At stake if won back', 'Em jogo se for recuperado')}: {eur(low)} – {eur(high)}.</div>")
+                        + (f"<br>{tr('At stake if won back', 'Em jogo se for recuperado')}: {eur(band[0])} – {eur(band[1])}."
+                           if band else "") + "</div>")
             st.markdown(f'<div class="ets-card"><div class="ets-label">{tr("Expected spend · 90 days", "Gasto esperado · 90 dias")}'
                         f'</div>{body}</div>', unsafe_allow_html=True)
 
@@ -447,7 +449,7 @@ def render() -> None:
 
         from report import forecast_pdf
         pdf = forecast_pdf(result["inputs"], _customer_text(result["inputs"]["customer_id"], result["inputs"]["purchase_date"]),
-                           probability, decision, spend, (low, high), (title, text), sentence, prob_table)
+                           probability, decision, spend, band, (title, text), sentence, prob_table)
         d1, d2 = st.columns(2)
         d1.download_button(tr("Download one-page PDF", "Descarregar PDF de uma página"), pdf,
                            f"forecast_{result['inputs']['customer_id']}.pdf", "application/pdf",

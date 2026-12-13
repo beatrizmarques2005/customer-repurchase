@@ -3,6 +3,7 @@
 The app never re-implements the model: every prediction goes through ``src.data`` and ``src.predict``,
 the same code as ``python main.py client``, so the interface and the terminal always agree.
 """
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -12,6 +13,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 import yaml
+from sklearn.base import clone
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.pipeline import Pipeline
 
 from i18n import tr
 
@@ -280,17 +284,24 @@ def spend_drivers(frame: pd.DataFrame, top: int = 8) -> tuple[pd.DataFrame, floa
     return _local_shap("regressor", frame, top)
 
 
-def tree_spread(regressor, x: pd.DataFrame, low: float = 0.1, high: float = 0.9) -> np.ndarray:
-    """10th and 90th percentile of the forest's trees: a range for the spend if the customer returns."""
+def tree_spread(regressor: Pipeline, x: pd.DataFrame, low: float = 0.1, high: float = 0.9) -> np.ndarray | None:
+    """10th and 90th percentile of the forest's trees: a range for the spend if the customer returns.
+
+    Only in a random forest is each tree a full forecast of the spend. In boosting each tree adds a small
+    correction to the previous ones, so for any other model there is no range (None).
+    """
+    model = regressor.steps[-1][1]
+    if not isinstance(model, RandomForestRegressor):
+        return None
     data = transformed(regressor, x).to_numpy()
-    trees = np.stack([tree.predict(data) for tree in regressor.steps[-1][1].estimators_])
+    trees = np.stack([tree.predict(data) for tree in model.estimators_])
     return np.maximum(0, np.quantile(trees, [low, high], axis=0)).T
 
 
-def spend_range(frame: pd.DataFrame) -> tuple[float, float]:
-    """Range (10th-90th percentile of the trees) of the spend if this customer returns."""
-    low, high = tree_spread(_models()["regressor"], make_features(frame, config()))[0]
-    return float(low), float(high)
+def spend_range(frame: pd.DataFrame) -> tuple[float, float] | None:
+    """Range (10th-90th percentile of the trees) of the spend if this customer returns; None if not a forest."""
+    spread = tree_spread(_models()["regressor"], make_features(frame, config()))
+    return None if spread is None else (float(spread[0, 0]), float(spread[0, 1]))
 
 
 def summary(table: pd.DataFrame, probability: float, decision: int) -> str:
@@ -329,21 +340,36 @@ def summary(table: pd.DataFrame, probability: float, decision: int) -> str:
 
 # ---------------------------------------------------------------- honest holdout predictions
 
+def _unfitted_copy(model: Pipeline) -> Pipeline:
+    """Unfitted clone of a saved pipeline, with the same steps and hyperparameters.
+
+    A model saved by an older ``src/`` can lack an argument a step has gained since, which ``clone`` reads, so it is
+    filled with the argument's current default. The copy then runs the current code of each step: it matches the saved
+    model exactly only when that model was trained with the current ``src/``.
+    """
+    for _, step in model.steps:
+        for name, param in inspect.signature(type(step).__init__).parameters.items():
+            if param.default is not inspect.Parameter.empty and not hasattr(step, name):
+                setattr(step, name, param.default)
+    return clone(model)
+
+
 @st.cache_resource(show_spinner="Refitting the models on the development period to score the holdout…")
 def holdout() -> dict:
-    """Predictions on the holdout (the most recent purchases) from copies of the pipelines fitted on the
-    development rows only, exactly as ``main.py train`` scores the holdout. The saved models were refit on
-    every row, so scoring the holdout with them would be in-sample.
+    """Predictions on the holdout (the most recent purchases) from unfitted clones of the saved models,
+    fitted on the development rows only. Cloning the saved pipelines, not building them from ``config.yaml``,
+    keeps this page about the same models the app predicts with, even if the config has moved on since.
+    The saved models were refit on every row, so scoring the holdout with them would be in-sample.
     """
-    from src.models import make_pipeline
     from src.train import task_data
 
     cfg = config()
+    saved = _models()
     frame = clean_training_rows(purchases(cfg, ROOT, "train"), cfg)
     out = {}
     for task in ("classification", "regression"):
         x, y, dates, dev, hold = task_data(frame, cfg, task)
-        model = make_pipeline(cfg, task).fit(x[dev], y[dev])
+        model = _unfitted_copy(saved["classifier" if task == "classification" else "regressor"]).fit(x[dev], y[dev])
         rows = frame.loc[x.index[hold]]
         table = pd.DataFrame({
             "ID": rows["ID"].to_numpy(), "customer_id": rows["customer_id"].to_numpy(),
@@ -355,7 +381,9 @@ def holdout() -> dict:
             table["probability"] = model.predict_proba(x[hold])[:, 1]
         else:
             table["prediction"] = np.maximum(0, model.predict(x[hold]))
-            table[["low", "high"]] = tree_spread(model, x[hold])
+            spread = tree_spread(model, x[hold])
+            if spread is not None:   # only a forest has a range; without it the page hides the range
+                table[["low", "high"]] = spread
         table["period_start"], table["period_end"] = dates[hold].min(), dates[hold].max()
         out[task] = table
     return out
