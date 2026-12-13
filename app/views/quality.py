@@ -110,12 +110,14 @@ def _spend_scatter(reg: pd.DataFrame) -> None:
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=[low, high], y=[low, high], mode="lines", line=dict(color=c["muted"], width=1, dash="dot"),
                              hoverinfo="skip", showlegend=False))
+    has_range = "low" in reg   # only a forest regressor gives a range
     fig.add_trace(go.Scatter(x=reg["prediction"], y=reg["y"], mode="markers",
                              marker=dict(size=8, color=c["pos"], opacity=0.75, line=dict(color=c["bg"], width=1)),
-                             customdata=reg[["customer_id", "low", "high"]], showlegend=False,
+                             customdata=reg[["customer_id", "low", "high"] if has_range else ["customer_id"]], showlegend=False,
                              hovertemplate=tr("Customer", "Cliente") + " %{customdata[0]}<br>" + tr("predicted", "previsto")
-                                           + " €%{x:,.0f} (€%{customdata[1]:,.0f} – €%{customdata[2]:,.0f})<br>"
-                                           + tr("actual", "real") + " €%{y:,.0f}<extra></extra>"))
+                                           + " €%{x:,.0f}"
+                                           + (" (€%{customdata[1]:,.0f} – €%{customdata[2]:,.0f})" if has_range else "")
+                                           + "<br>" + tr("actual", "real") + " €%{y:,.0f}<extra></extra>"))
     style(fig, height=380, title=tr("Spend if they return: predicted vs actual (log scales)",
                                     "Gasto se voltarem: previsto vs real (escalas logarítmicas)"))
     ticks = dict(tickvals=[10, 100, 1000, 10000], ticktext=["€10", "€100", "€1k", "€10k"])
@@ -213,17 +215,19 @@ def render() -> None:
     _calibration(cls)
 
     section(tr("How much will they spend?", "Quanto vão gastar?"))
-    inside = ((reg["y"] >= reg["low"]) & (reg["y"] <= reg["high"])).mean()
-    _tiles([
+    tiles = [
         (tr("Spend MAE", "MAE do gasto"), eur(mean_absolute_error(reg["y"], reg["prediction"])),
          tr("Average absolute error, customers who returned", "Erro absoluto médio, clientes que voltaram")),
         (tr("Spend R²", "R² do gasto"), f"{r2_score(reg['y'], reg['prediction']):.2f}", None),
-        (tr("Inside the predicted range", "Dentro do intervalo previsto"), f"{inside:.0%}",
-         tr("Share of returners whose actual spend fell inside the 10th–90th percentile range of the forest's trees "
-            "(shown on the Predict page). An honest 80% range would hold about 80%.",
-            "Parte dos clientes cujo gasto real ficou dentro do intervalo entre os percentis 10 e 90 das árvores da "
-            "floresta (mostrado na página Previsão). Um intervalo honesto de 80% conteria cerca de 80%.")),
-    ])
+    ]
+    if "low" in reg:   # only a forest regressor gives a range
+        inside = ((reg["y"] >= reg["low"]) & (reg["y"] <= reg["high"])).mean()
+        tiles.append((tr("Inside the predicted range", "Dentro do intervalo previsto"), f"{inside:.0%}",
+                      tr("Share of returners whose actual spend fell inside the 10th–90th percentile range of the forest's "
+                         "trees (shown on the Predict page). An honest 80% range would hold about 80%.",
+                         "Parte dos clientes cujo gasto real ficou dentro do intervalo entre os percentis 10 e 90 das árvores "
+                         "da floresta (mostrado na página Previsão). Um intervalo honesto de 80% conteria cerca de 80%.")))
+    _tiles(tiles)
     _spend_scatter(reg)
 
     section(tr("Errors by customer segment", "Erros por segmento de cliente"))
