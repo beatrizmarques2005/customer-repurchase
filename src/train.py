@@ -36,8 +36,9 @@ def task_data(frame: pd.DataFrame, config: dict, task: str):
 
 def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str | None = None,
               final: bool = False) -> None:
-    """Per task: optional tuning, temporal CV and threshold on the development rows, one holdout score,
-    final fit on all eligible rows.
+    """Select parameters and threshold on development data, score the holdout and refit on all rows.
+
+    Joint tuning uses the winning trial's threshold for both holdout and saved predictions.
 
     Every run saves ``models/<run>.joblib`` and ``results/reports/<run>.json``, where ``<run>`` is
     ``classifier_<name>`` / ``regressor_<name>`` (or ``<algorithm>_<date>_<time>`` without ``--name``),
@@ -70,15 +71,23 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
         x_dev, y_dev, dates_dev = x[dev], y[dev], dates[dev]
 
         best = {}
+        joint = do_tune and task == "classification" and config["tuning"].get("optimize_threshold", False)
+        trials = [] if joint else None
         if do_tune:
-            best, objective = tune(config, task, x_dev, y_dev, dates_dev)
+            best, objective = tune(config, task, x_dev, y_dev, dates_dev, trial_results=trials)
         pipeline = make_pipeline(config, task).set_params(**best)
         cv_table = evaluate(pipeline, x_dev, y_dev, config, task, dates_dev)
 
         threshold = None
         if task == "classification" and config["threshold"] == "auto":
-            threshold, f1_tuned, f1_default = best_threshold(pipeline, x_dev, y_dev,
-                                                             splitter(config, task, dates_dev))
+            if joint:
+                winner = max(trials, key=lambda trial: trial["score"])
+                threshold, f1_tuned = winner["threshold"], winner["score"]
+                f1_default = winner["pooled_f1_at_0_5"]
+            else:
+                threshold, f1_tuned, f1_default = best_threshold(
+                    pipeline, x_dev, y_dev, splitter(config, task, dates_dev)
+                )
             print(f"threshold: {threshold} (validation F1 {f1_tuned:.4f} vs {f1_default:.4f} at 0.5)")
 
         holdout = {}
@@ -99,6 +108,10 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
         if do_tune:
             summary["tuning_metric"] = config["cv"][task]["selection_metric"]
             summary["best_cv_objective"] = objective
+            if joint:
+                summary["tuning_metric"] = "pooled_f1_at_threshold"
+                summary["best_trial"] = winner["number"]
+                summary["trials"] = trials
         print(f"{task}: {len(x)} rows ({int(dev.sum())} development, {int(hold.sum())} holdout)\n"
               f"{cv_table.to_string(index=False)}")
 

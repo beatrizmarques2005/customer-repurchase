@@ -167,6 +167,7 @@ tuning:
   n_trials: 30
   top_k: 3                 # compare: number of models tuned in stage 2
   cache_enabled: False     # reuse fitted preprocessing/selection steps across trials (temporary joblib cache per study)
+  optimize_threshold: false  # classification F1 only: search one pooled validation threshold per trial
   search_spaces:
     classification:
       logistic_regression:

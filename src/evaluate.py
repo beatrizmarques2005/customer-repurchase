@@ -2,10 +2,10 @@
 import pandas as pd
 import numpy as np
 
-from sklearn.model_selection import KFold, StratifiedKFold, cross_validate
+from sklearn.model_selection import BaseCrossValidator, KFold, StratifiedKFold, cross_validate
 from sklearn.pipeline import Pipeline
 from sklearn.base import clone
-from sklearn.metrics import f1_score, get_scorer
+from sklearn.metrics import f1_score, get_scorer, precision_recall_curve
 
 def ordered(frame: pd.DataFrame, x: pd.DataFrame, y: pd.Series,
             config: dict) -> tuple[pd.DataFrame, pd.DataFrame, pd.Series]:
@@ -98,19 +98,45 @@ def holdout_scores(pipeline, x_dev, y_dev, x_hold, y_hold, config: dict, task: s
     return scores
 
 
-def best_threshold(pipeline, x, y, cv) -> tuple[float, float, float]:
-    """Pool the out-of-fold probabilities of the CV splits and return the F1-maximising threshold.
+def optimal_f1(truth: np.ndarray, probs: np.ndarray, exact: bool) -> tuple[float, float]:
+    """Maximise pooled F1 on the original grid or at every distinct validation probability."""
+    if exact:
+        precision, recall, grid = precision_recall_curve(truth, probs)
+        # The final precision/recall pair has no corresponding threshold.
+        precision, recall = precision[:-1], recall[:-1]
+        total = precision + recall
+        scores = np.divide(2 * precision * recall, total, out=np.zeros_like(total), where=total > 0)
+    else:
+        grid = np.round(np.arange(0.05, 0.951, 0.01), 2)
+        scores = np.array([f1_score(truth, probs >= t) for t in grid])
+    best = int(np.argmax(scores))
+    return float(grid[best]), float(scores[best])
 
-    Returns ``(threshold, F1 at that threshold, F1 at 0.5)``, all on the validation folds.
+
+def best_threshold(pipeline: Pipeline, x: pd.DataFrame, y: pd.Series,
+                   cv: list[tuple[np.ndarray, np.ndarray]] | BaseCrossValidator,
+                   exact: bool = False, fold_cache: dict | None = None) -> tuple[float, float, float]:
+    """Choose one threshold from pooled out-of-fold probabilities and report F1 there and at 0.5.
+
+    A fold cache can be shared only within a study with fixed preprocessing, data and splits.
     """
     splits = cv if isinstance(cv, list) else list(cv.split(x, y))
     probs, truth = [], []
-    for train_idx, val_idx in splits:
-        model = clone(pipeline).fit(x.iloc[train_idx], y.iloc[train_idx])
-        probs.append(model.predict_proba(x.iloc[val_idx])[:, 1])
+    for fold, (train_idx, val_idx) in enumerate(splits):
+        y_train = y.iloc[train_idx]
+        if fold_cache is None:
+            estimator = clone(pipeline)
+            train, val = x.iloc[train_idx], x.iloc[val_idx]
+        else:
+            if fold not in fold_cache:
+                prep = clone(pipeline[:-1])
+                train = prep.fit_transform(x.iloc[train_idx], y_train)
+                fold_cache[fold] = (train, prep.transform(x.iloc[val_idx]))
+            train, val = fold_cache[fold]
+            estimator = clone(pipeline[-1])
+        model = estimator.fit(train, y_train)
+        probs.append(model.predict_proba(val)[:, 1])
         truth.append(y.iloc[val_idx].to_numpy())
     probs, truth = np.concatenate(probs), np.concatenate(truth)
-    grid = np.round(np.arange(0.05, 0.951, 0.01), 2)
-    scores = np.array([f1_score(truth, probs >= t) for t in grid])
-    best = int(np.argmax(scores))
-    return float(grid[best]), float(scores[best]), float(f1_score(truth, probs >= 0.5))
+    threshold, score = optimal_f1(truth, probs, exact)
+    return threshold, score, float(f1_score(truth, probs >= 0.5))
