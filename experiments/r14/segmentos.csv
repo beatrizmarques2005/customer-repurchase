@@ -1,0 +1,29 @@
+tipo,period,grupo,n,yes,fp,fn,discord
+intervalo,P3,Histórico com intervalo ausente ou inválido,26,14,4,4,5
+intervalo,P3,Intervalo conhecido,801,488,108,78,146
+intervalo,P3,Primeira compra,58,18,6,10,14
+intervalo,P4,Histórico com intervalo ausente ou inválido,40,15,3,2,12
+intervalo,P4,Intervalo conhecido,790,430,110,49,133
+intervalo,P4,Primeira compra,55,11,3,2,20
+intervalo,P5,Histórico com intervalo ausente ou inválido,27,14,2,1,5
+intervalo,P5,Intervalo conhecido,808,427,150,48,141
+intervalo,P5,Primeira compra,50,9,3,7,6
+intervalo,Holdout,Histórico com intervalo ausente ou inválido,34,22,4,1,2
+intervalo,Holdout,Intervalo conhecido,907,555,103,58,159
+intervalo,Holdout,Primeira compra,29,6,0,6,2
+coorte,P3,2015,440,276,60,43,87
+coorte,P3,Outros anos,445,244,58,49,78
+coorte,P4,2015,419,246,60,20,62
+coorte,P4,Outros anos,466,210,56,33,103
+coorte,P5,2015,393,235,76,16,48
+coorte,P5,Outros anos,492,215,79,40,104
+coorte,Holdout,2015,437,300,49,18,63
+coorte,Holdout,Outros anos,533,283,58,47,100
+90d em 3 a 5,P3,Com compras,140,72,32,11,45
+90d em 3 a 5,P3,Sem compras,135,61,12,24,36
+90d em 3 a 5,P4,Com compras,131,60,23,5,42
+90d em 3 a 5,P4,Sem compras,120,49,17,15,33
+90d em 3 a 5,P5,Com compras,166,91,44,6,29
+90d em 3 a 5,P5,Sem compras,154,66,36,14,43
+90d em 3 a 5,Holdout,Com compras,192,117,36,12,51
+90d em 3 a 5,Holdout,Sem compras,117,55,16,8,42

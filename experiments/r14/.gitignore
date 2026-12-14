@@ -1,0 +1,12 @@
+*.csv
+!resumo.csv
+!resultados.csv
+!comparacao_kaggle.csv
+!scores.csv
+!selecao.csv
+!importancia.csv
+!frequencia.csv
+!segmentos.csv
+!ritmo.csv
+!inputs/*.csv
+kaggle/

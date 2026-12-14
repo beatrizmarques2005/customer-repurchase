@@ -1,0 +1,11 @@
+model,method
+V45+V69,equal
+V45+V69,tuned
+V45+V83,equal
+V45+V83,tuned
+V69+H12,equal
+V69+H12,tuned
+V45+V87,equal
+V45+V87,tuned
+V45+V83+H12,equal
+V45+V83+H12,tuned
