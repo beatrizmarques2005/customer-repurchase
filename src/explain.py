@@ -1,7 +1,5 @@
 """SHAP explanations of the saved classifier and regressor, globally and for one purchase."""
-from logging import config
 from pathlib import Path
-from unittest import result
 
 import joblib
 
@@ -11,6 +9,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import shap
+from shap.utils._exceptions import ExplainerError
 from sklearn.base import clone
 from sklearn.inspection import permutation_importance
 from src.evaluate import splitter, holdout_split
@@ -35,12 +34,9 @@ def transformed(pipeline, x: pd.DataFrame) -> pd.DataFrame:
 
 def permutation_importances(pipeline, x: pd.DataFrame, y: pd.Series, dates: pd.Series, config: dict, task: str, n_repeats: int = 5) -> pd.Series:
     """Calculate permutation importance on temporal validation folds."""
-
     metric = config["cv"][task]["selection_metric"]
     splits = splitter(config, task, dates)
-
     drops = []
-
     for train_idx, val_idx in splits:
         model = clone(pipeline)
         model.fit(x.iloc[train_idx], y.iloc[train_idx])
@@ -54,9 +50,7 @@ def permutation_importances(pipeline, x: pd.DataFrame, y: pd.Series, dates: pd.S
             n_jobs=1
         )
         drops.append(result.importances_mean)
-
     drops = np.asarray(drops)
-
     importance = pd.DataFrame(
         {
             "importance": drops.mean(axis=0),
@@ -64,7 +58,6 @@ def permutation_importances(pipeline, x: pd.DataFrame, y: pd.Series, dates: pd.S
         },
         index=x.columns
     )
-
     return importance.sort_values("importance", ascending=False)
 
 
@@ -77,8 +70,18 @@ def explain(pipeline, x: pd.DataFrame, title: str, out_dir: Path, row: int, max_
         )
     data = transformed(pipeline, x)
     sample = data.sample(min(max_rows, len(data)), random_state=seed)
-    explainer = shap.TreeExplainer(pipeline.steps[-1][1], feature_perturbation="tree_path_dependent")
-    values = explainer(sample)
+    model = pipeline.steps[-1][1]
+    model_output = "probability" if title == "classification" else "raw"
+    try:
+        explainer = shap.TreeExplainer(model, data=sample, feature_perturbation="interventional",
+                                       model_output=model_output)
+        values = explainer(sample)
+    except ExplainerError as exc:
+
+        explainer = shap.TreeExplainer(
+            model, feature_perturbation="tree_path_dependent", model_output=model_output
+        )
+        values = explainer(sample)
     if values.values.ndim == 3:
         values = values[..., 1]
     shap.plots.beeswarm(values, max_display=15, show=False)
@@ -124,6 +127,11 @@ def run_explain(config: dict, root: Path, row: int = 0) -> None:
     selected_index = regression_rows.index[row]
     classification_row = dev_frame.index.get_loc(selected_index)
     regression_row = row
+    print(f"\nSelected purchase information:")
+    print(f"Original index: {selected_index}")
+    print(f"Purchase date: {dev_frame.loc[selected_index, date_col]}")
+    print(f"Classification position: {classification_row}")
+    print(f"Regression position: {regression_row}\n")
     tasks = [
         ("classification", "classifier.joblib", dev_frame,
          classification_target, classification_row),
