@@ -105,7 +105,7 @@ outliers:
   factor: 1.5
   lower: 0.01          # quantile only
   upper: 0.99
-  columns: [Total Bruto, Custo, N_ Detalhes] #, prior_total_spend, spend_365d
+  columns: [Total Bruto, Custo, N_ Detalhes, prior_total_spend, spend_365d] #, prior_total_spend, spend_365d
 
 missing_values:
   enabled: True
@@ -159,7 +159,7 @@ cv:
     selection_metric: f1
   regression:
     metrics: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
-    selection_metric: neg_root_mean_squared_error
+    selection_metric: neg_mean_absolute_error
 
 # Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
@@ -248,7 +248,7 @@ tuning:
         model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
-  model: xgboost   # params tuned by `train --tune` (run of 2026-12-11): CV F1 0.744, holdout F1 0.781
+  model: gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV F1 0.744, holdout F1 0.781
   candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
                adaboost, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [logistic_regression, knn, naive_bayes]
@@ -273,7 +273,7 @@ classification:
     booster_n_estimators: 100   # trees of the selector's gradient boosting
 
 regression:
-  model: gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV MAE 1266, holdout MAE 1165
+  model: hist_gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV MAE 1266, holdout MAE 1165
   candidates: [ridge, decision_tree, random_forest, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [ridge]
   combine: expected_value   # expected_value (P(return) x spend) | hurdle
