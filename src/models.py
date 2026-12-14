@@ -28,6 +28,7 @@ from sklearn.random_projection import SparseRandomProjection
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
+from src.history import CustomerRepeatRate
 from src.preprocessing import make_preprocessor, make_missing_handler, OutlierClipper
 
 
@@ -162,7 +163,7 @@ class VoteSelector(SelectorMixin, BaseEstimator):
 def make_pipeline(config: dict, task: str) -> Pipeline:
     """Unfitted pipeline for ``config[task].model``.
 
-    missing -> outliers (optional) -> prep -> select (optional) -> scale (``<task>.scale``) -> model.
+    Optional classifier history precedes imputation, clipping, preprocessing, selection and scaling.
     """
     spec = config[task]
     registry = CLASSIFIERS if task == "classification" else REGRESSORS
@@ -170,10 +171,16 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     params = dict(spec["params"].get(name, {}))
     if name in STOCHASTIC:
         params.setdefault("random_state", config["seed"])
-    steps = [("missing", make_missing_handler(config))]
+    steps = []
+    history = spec.get("history", {})
+    use_history = task == "classification" and history.get("enabled", False)
+    if use_history:
+        columns = config["columns"]
+        steps.append(("history", CustomerRepeatRate(columns["customer_id"], columns["date"], history)))
+    steps.append(("missing", make_missing_handler(config)))
     if (config.get("outliers") or {}).get("enabled", False):
         steps.append(("outliers", OutlierClipper(config)))
-    steps.append(("prep", make_preprocessor(config)))
+    steps.append(("prep", make_preprocessor(config, include_history=use_history)))
     sel_cfg = spec.get("selection") or {}
     if sel_cfg.get("enabled", False):
         # Every key except "enabled" is a VoteSelector argument.
