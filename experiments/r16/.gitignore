@@ -1,0 +1,6 @@
+﻿*.csv
+!comparacao_kaggle.csv
+!resultados.csv
+!resumo.csv
+!scores.csv
+kaggle/

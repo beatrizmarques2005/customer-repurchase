@@ -1,0 +1,9 @@
+*.csv
+!comparacao_kaggle.csv
+!resultados.csv
+!resumo.csv
+!scores.csv
+kaggle/
+!erros_comuns.csv
+!cobertura.csv
+!probabilidades_vs_v98.csv

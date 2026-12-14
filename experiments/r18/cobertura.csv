@@ -1,0 +1,6 @@
+period,rows,ticket_to_median,ticket_rank,recent_ticket_ratio,ticket_relative_mad,mean_discount,discount_delta,discounted_share,salesperson_unfamiliarity,payment_type_unfamiliarity,transport_method_unfamiliarity
+P3,885,760,760,497,702,760,760,760,739,734,730
+P4,885,773,773,456,719,773,773,773,752,754,756
+P5,885,790,790,426,721,790,790,790,764,757,768
+Holdout,970,871,871,593,801,871,871,871,853,847,847
+Test,986,932,932,574,875,932,932,932,905,904,904

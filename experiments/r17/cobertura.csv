@@ -1,0 +1,6 @@
+period,rows,median_days,current_to_median,share_30,share_60,share_90,relative_mad,recent_to_older
+P3,885,732,714,732,732,732,640,565
+P4,885,740,712,740,740,740,685,608
+P5,885,762,744,762,762,762,680,622
+Holdout,970,826,799,826,826,826,784,759
+Test,986,900,873,900,900,900,868,814

@@ -1,0 +1,6 @@
+feature,existing,n,spearman
+ticket_to_median,recent_vs_historical_ticket,844,0.9237965547890395
+recent_ticket_ratio,spend_ratio_90_to_365,593,0.2594999864237855
+ticket_relative_mad,prior_std_purchase_value,801,0.43749039827371644
+mean_discount,discount_rate,871,0.7170218227448085
+discount_delta,discount_rate,871,0.6234479521981224
