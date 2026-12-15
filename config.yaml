@@ -163,7 +163,7 @@ cv:
 
 # Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
-  n_trials: 30
+  n_trials: 15
   top_k: 3                 # compare: number of models tuned in stage 2
   search_spaces:
     classification:
