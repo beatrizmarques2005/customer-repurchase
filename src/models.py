@@ -26,6 +26,7 @@ from sklearn.pipeline import Pipeline, make_pipeline as sk_make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.random_projection import SparseRandomProjection
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+from sklearn.compose import TransformedTargetRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
 from src.preprocessing import make_preprocessor, make_missing_handler, OutlierClipper

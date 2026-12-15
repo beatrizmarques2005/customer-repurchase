@@ -159,11 +159,11 @@ cv:
     selection_metric: f1
   regression:
     metrics: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
-    selection_metric: neg_root_mean_squared_error
+    selection_metric: r2
 
 # Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
-  n_trials: 30
+  n_trials: 75
   top_k: 3                 # compare: number of models tuned in stage 2
   cache_enabled: False     # reuse fitted preprocessing/selection steps across trials (temporary joblib cache per study)
   search_spaces:
@@ -233,10 +233,10 @@ tuning:
         model__loss: {type: categorical, choices: [squared_error, huber]}
       hist_gradient_boosting:
          model__max_iter:          {type: int,   low: 20,    high: 400, log: True}
-         model__learning_rate:     {type: float, low: 0.01,  high: 0.2, log: True}
+         model__learning_rate:     {type: float, low: 0.01,  high: 0.08, log: True}
          model__max_leaf_nodes:    {type: int,   low: 4,     high: 31,  log: True}
          model__min_samples_leaf:  {type: int,   low: 15,    high: 150, log: True}
-         model__l2_regularization: {type: float, low: 1.0e-3, high: 30, log: True}
+         model__l2_regularization: {type: float, low: 1, high: 30, log: True}
          model__max_depth:         {type: categorical, choices: [null, 3, 4, 6]}
          model__max_features:      {type: float, low: 0.3,   high: 1.0}
       xgboost:
@@ -249,7 +249,7 @@ tuning:
         model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
-  model: xgboost   # params tuned by `train --tune` (run of 2026-12-11): CV F1 0.744, holdout F1 0.781
+  model: gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV F1 0.744, holdout F1 0.781
   candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
                adaboost, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [logistic_regression, knn, naive_bayes]
@@ -274,7 +274,7 @@ classification:
     booster_n_estimators: 100   # trees of the selector's gradient boosting
 
 regression:
-  model: gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV MAE 1266, holdout MAE 1165
+  model: hist_gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV MAE 1266, holdout MAE 1165
   candidates: [ridge, decision_tree, random_forest, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [ridge]
   combine: expected_value   # expected_value (P(return) x spend) | hurdle

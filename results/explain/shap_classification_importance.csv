@@ -1,24 +1,20 @@
 ,mean_abs_shap
-purchase_count_365d,0.3118798
-purchases_per_tenure_year,0.16831309
-spend_365d,0.07520757
-custo_ratio,0.07488322
-prior_mean_gap_days,0.06818304
-discount_rate,0.06818099
-purchase_count_90d,0.06647898
-spend_per_tenure_year,0.055561602
-prior_total_spend,0.029151883
-spend_90d,0.02680512
-Total Imp_,0.022054514
-expected_purchases_in_90d,0.022040635
-gap_cv,0.01979711
-avg_line_item_value,0.018967455
-prior_purchase_count,0.015309913
-Total Bruto,0.015180606
-spend_180d,0.011498877
-gap_zscore,0.010733715
-freq_ratio_90_to_365,0.007580962
-prior_std_gap_days,0.006521358
-prior_std_purchase_value,0.00644056
-is_frequent_90d_buyer,0.005592159
-Custo,0.004630798
+purchase_count_365d,0.0778548787195172
+purchases_per_tenure_year,0.04064609528268002
+prior_mean_gap_days,0.016770309157020345
+spend_365d,0.01542154313702286
+spend_per_tenure_year,0.015383856403438131
+discount_rate,0.012809299704263094
+custo_ratio,0.012279035615572849
+purchase_count_90d,0.012176153490056851
+freq_ratio_90_to_365,0.003236045882880663
+Total Imp_,0.0021165813118117333
+prior_total_spend,0.0016767803305853756
+gap_cv,0.001615598219482315
+gap_zscore,0.0014101559635845574
+avg_line_item_value,0.0011337515420908769
+Total Bruto,0.0011070106126878543
+prior_std_gap_days,0.00041070350163262227
+Custo,0.0
+expected_purchases_in_90d,0.0
+is_frequent_90d_buyer,0.0
