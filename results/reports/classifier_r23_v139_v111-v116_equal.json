@@ -1,0 +1,67 @@
+{
+  "run_name": "classifier_r23_v139_v111-v116_equal",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_hgb_v111",
+      "classifier_r18_v116_ticket-mad"
+    ],
+    "weights": [
+      0.5,
+      0.5
+    ]
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7267909761713922,
+      "gap": null,
+      "holdout": 0.7518796992481203
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7783621121848809,
+      "gap": null,
+      "holdout": 0.822055571068296
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7120903954802259,
+      "gap": null,
+      "holdout": 0.7278350515463917
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.44,
+  "pooled_f1_at_threshold": 0.7429695181907572,
+  "holdout_f1_at_threshold": 0.7861579414374446,
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from archived probabilities and checked against the original results and test submissions. No ensemble was fitted or saved as a standalone model.",
+  "provenance": {
+    "round": "R23",
+    "kaggle_version": 139,
+    "changes": "Soft voting. Equal weights. Threshold chosen in steps of 0.01 using pooled validation F1 across five temporal folds with a 90-day gap.",
+    "sources": [
+      "experiments/r17/ and experiments/r18/ (local): Holdout.csv, Test.csv",
+      "outputs/others/r23-ensemble/ (local): comparacao_kaggle.csv"
+    ]
+  },
+  "config": null,
+  "model_status": "results_only",
+  "kaggle": {
+    "file": "ATI_Group_10_Version139.csv",
+    "ref": 59972485,
+    "public_score": 0.81038,
+    "sha256": "7d59aba9b1029a6939b9634af57a154fa27007cb2175fda279e76cc15ca1f43d"
+  }
+}

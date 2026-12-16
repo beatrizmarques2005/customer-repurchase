@@ -1,0 +1,72 @@
+{
+  "run_name": "classifier_r23_v142_v111-v119_weighted",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_hgb_v111",
+      "classifier_hgb_v119"
+    ],
+    "weights": [
+      0.3,
+      0.7
+    ]
+  },
+  "tuned": true,
+  "best_params": {
+    "weights": [
+      0.3,
+      0.7
+    ]
+  },
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7238504526892866,
+      "gap": null,
+      "holdout": 0.7502356267672008
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7775138164901229,
+      "gap": null,
+      "holdout": 0.8209851919812429
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7107344632768362,
+      "gap": null,
+      "holdout": 0.7268041237113402
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.42,
+  "pooled_f1_at_threshold": 0.7452339688041595,
+  "holdout_f1_at_threshold": 0.7979274611398963,
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from archived probabilities and checked against the original results and test submissions. No ensemble was fitted or saved as a standalone model.",
+  "provenance": {
+    "round": "R23",
+    "kaggle_version": 142,
+    "changes": "Soft voting. Weights chosen in steps of 0.1 and threshold in steps of 0.01 using pooled validation F1 across five temporal folds with a 90-day gap.",
+    "sources": [
+      "experiments/r17/ and experiments/r18/ (local): Holdout.csv, Test.csv",
+      "outputs/others/r23-ensemble/ (local): comparacao_kaggle.csv"
+    ]
+  },
+  "config": null,
+  "model_status": "results_only",
+  "kaggle": {
+    "file": "ATI_Group_10_Version142.csv",
+    "ref": 59972498,
+    "public_score": 0.82115,
+    "sha256": "a3d7c1b6157522f3ce0c5e036adffcab0988ba1bae5a9d1699f48e2c37ce7e4a"
+  }
+}

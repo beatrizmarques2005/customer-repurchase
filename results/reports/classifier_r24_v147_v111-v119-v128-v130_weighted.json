@@ -1,0 +1,79 @@
+{
+  "run_name": "classifier_r24_v147_v111-v119-v128-v130_weighted",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_hgb_v111",
+      "classifier_hgb_v119",
+      "classifier_seasonal_v31_gradient_boosting",
+      "classifier_seasonal_v33_xgboost"
+    ],
+    "weights": [
+      0.1,
+      0.4,
+      0.2,
+      0.3
+    ]
+  },
+  "tuned": true,
+  "best_params": {
+    "weights": [
+      0.1,
+      0.4,
+      0.2,
+      0.3
+    ]
+  },
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7390184058632617,
+      "gap": null,
+      "holdout": 0.7700729927007299
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7833046050698649,
+      "gap": null,
+      "holdout": 0.8239392609730477
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7161581920903954,
+      "gap": null,
+      "holdout": 0.7402061855670103
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.45,
+  "pooled_f1_at_threshold": 0.7533906399235912,
+  "holdout_f1_at_threshold": 0.7965665236051502,
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from archived probabilities and checked against the original results and test submissions. No ensemble was fitted or saved as a standalone model.",
+  "provenance": {
+    "round": "R24",
+    "kaggle_version": 147,
+    "changes": "Soft voting. Weights chosen in steps of 0.1 and threshold in steps of 0.01 using pooled validation F1 across five temporal folds with a 90-day gap.",
+    "sources": [
+      "experiments/r17/ and experiments/r18/ (local): Holdout.csv, Test.csv",
+      "outputs/others/r24-ensemble/ (local): comparacao_kaggle.csv",
+      "outputs/others/r24-ensemble/ (local): V128_probabilities.csv, V130_probabilities.csv, test_probabilities.csv"
+    ]
+  },
+  "config": null,
+  "model_status": "results_only",
+  "kaggle": {
+    "file": "ATI_Group_10_Version147.csv",
+    "ref": 59972694,
+    "public_score": 0.80701,
+    "sha256": "1b981c406946b3bc70e905078b9a93bb9c51869f59b9ab93e542d33554b630e0"
+  }
+}

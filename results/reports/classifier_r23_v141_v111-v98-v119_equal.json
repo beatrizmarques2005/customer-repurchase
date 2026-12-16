@@ -1,0 +1,69 @@
+{
+  "run_name": "classifier_r23_v141_v111-v98-v119_equal",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_hgb_v111",
+      "classifier_hgb_v98",
+      "classifier_hgb_v119"
+    ],
+    "weights": [
+      0.3333333333333333,
+      0.3333333333333333,
+      0.3333333333333333
+    ]
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7255309086536538,
+      "gap": null,
+      "holdout": 0.751412429378531
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7794626929081907,
+      "gap": null,
+      "holdout": 0.8211890737121101
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7123163841807909,
+      "gap": null,
+      "holdout": 0.7278350515463917
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.35,
+  "pooled_f1_at_threshold": 0.7443713197090406,
+  "holdout_f1_at_threshold": 0.7969465648854962,
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from archived probabilities and checked against the original results and test submissions. No ensemble was fitted or saved as a standalone model.",
+  "provenance": {
+    "round": "R23",
+    "kaggle_version": 141,
+    "changes": "Soft voting. Equal weights. Threshold chosen in steps of 0.01 using pooled validation F1 across five temporal folds with a 90-day gap.",
+    "sources": [
+      "experiments/r17/ and experiments/r18/ (local): Holdout.csv, Test.csv",
+      "outputs/others/r23-ensemble/ (local): comparacao_kaggle.csv"
+    ]
+  },
+  "config": null,
+  "model_status": "results_only",
+  "kaggle": {
+    "file": "ATI_Group_10_Version141.csv",
+    "ref": 59972493,
+    "public_score": 0.79529,
+    "sha256": "30cc8dab44d12cf6e7c230f9d640b64764622d7038ba39b17cf3b46d54853cd8"
+  }
+}

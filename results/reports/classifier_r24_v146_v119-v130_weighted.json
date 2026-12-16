@@ -1,0 +1,73 @@
+{
+  "run_name": "classifier_r24_v146_v119-v130_weighted",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_hgb_v119",
+      "classifier_seasonal_v33_xgboost"
+    ],
+    "weights": [
+      0.4,
+      0.6
+    ]
+  },
+  "tuned": true,
+  "best_params": {
+    "weights": [
+      0.4,
+      0.6
+    ]
+  },
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7429333184858928,
+      "gap": null,
+      "holdout": 0.7780772686433064
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7834057919129551,
+      "gap": null,
+      "holdout": 0.8252113056851977
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7172881355932204,
+      "gap": null,
+      "holdout": 0.7453608247422681
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.46,
+  "pooled_f1_at_threshold": 0.752064528519301,
+  "holdout_f1_at_threshold": 0.7972508591065293,
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from archived probabilities and checked against the original results and test submissions. No ensemble was fitted or saved as a standalone model.",
+  "provenance": {
+    "round": "R24",
+    "kaggle_version": 146,
+    "changes": "Soft voting. Weights chosen in steps of 0.1 and threshold in steps of 0.01 using pooled validation F1 across five temporal folds with a 90-day gap.",
+    "sources": [
+      "experiments/r17/ and experiments/r18/ (local): Holdout.csv, Test.csv",
+      "outputs/others/r24-ensemble/ (local): comparacao_kaggle.csv",
+      "outputs/others/r24-ensemble/ (local): V128_probabilities.csv, V130_probabilities.csv, test_probabilities.csv"
+    ]
+  },
+  "config": null,
+  "model_status": "results_only",
+  "kaggle": {
+    "file": "ATI_Group_10_Version146.csv",
+    "ref": 59972693,
+    "public_score": 0.805,
+    "sha256": "425c3b52b7e2bc65044a4650812c1c57486ffaff0c4449c79d7fbdd46f2fab8a"
+  }
+}
