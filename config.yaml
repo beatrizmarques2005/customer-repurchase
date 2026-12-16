@@ -97,29 +97,13 @@ preprocessing:
   categorical_imputer: Missing
   encoder: onehot
   onehot_min_frequency: 10
-  rare_min_frequency: 10
-  scaler: None
+  rare_min_frequency: 10          # ordinal / target encoders only
+  scaler: None                    # None | standard | robust
   log1p: True
-  log1p_columns:
-    - Total Bruto
-    - Total Imp_
-    - Total Portes
-    - Total Desc_ Global
-    - Total Desc_ Linha
-    - Custo
-    - N_ Detalhes
-    - days_since_previous_purchase
-    - prior_total_spend
-    - prior_mean_purchase_value
-    - prior_std_purchase_value
-    - prior_min_purchase_value
-    - prior_max_purchase_value
-    - prior_mean_gap_days
-    - prior_std_gap_days
-    - spend_30d
-    - spend_90d
-    - spend_180d
-    - spend_365d
+  log1p_columns: [Total Bruto, Total Imp_, Total Portes, Total Desc_ Global, Total Desc_ Linha, Custo, N_ Detalhes,
+    days_since_previous_purchase, prior_total_spend, prior_mean_purchase_value, prior_std_purchase_value,
+    prior_min_purchase_value, prior_max_purchase_value, prior_mean_gap_days, prior_std_gap_days,
+    spend_30d, spend_90d, spend_180d, spend_365d]
 
 outliers:
   enabled: True
@@ -296,7 +280,7 @@ classification:
     booster_n_estimators: 100
 
 regression:
-  model: hist_gradient_boosting
+  model: hist_gradient_boosting   # params tuned by `train --tune` (run of 2026-12-11): CV MAE 1266, holdout MAE 1165
   candidates: [ridge, decision_tree, random_forest, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [ridge]
   combine: expected_value
