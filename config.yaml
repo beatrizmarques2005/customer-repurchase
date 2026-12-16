@@ -169,7 +169,7 @@ cv:
 
 # Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
-  n_trials: 15
+  n_trials: 100
   top_k: 3                 # compare: number of models tuned in stage 2
   search_spaces:
     classification:
@@ -237,13 +237,13 @@ tuning:
         model__subsample: {type: float, low: 0.5, high: 1.0}
         model__loss: {type: categorical, choices: [squared_error, huber]}
       hist_gradient_boosting:
-         model__max_iter:          {type: int,   low: 50,    high: 100, log: True}
-         model__learning_rate:     {type: float, low: 0.08,  high: 0.18, log: True}
+         model__max_iter:          {type: int,   low: 10,    high: 300, log: True}
+         model__learning_rate:     {type: float, low: 0.005, high: 0.2, log: True}
+         model__max_features:      {type: float, low: 0.1,   high: 1.0}
+         model__max_depth:         {type: categorical, choices: [null, 2, 3, 4, 6]}
          model__max_leaf_nodes:    {type: int,   low: 8,     high: 31,  log: True}
          model__min_samples_leaf:  {type: int,   low: 50,    high: 150, log: True}
-         model__l2_regularization: {type: float, low: 1, high: 20, log: True}
-         model__max_depth:         {type: categorical, choices: [null, 3, 4, 6]}
-         model__max_features:      {type: float, low: 0.3,   high: 1.0}
+         model__l2_regularization: {type: float, low: 1,     high: 20,  log: True}
       xgboost:
         model__n_estimators: {type: int, low: 100, high: 600}
         model__learning_rate: {type: float, low: 0.01, high: 0.3, log: True}
