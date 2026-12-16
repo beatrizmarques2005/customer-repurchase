@@ -93,38 +93,40 @@ features:
 
 # Features comparing each purchase with the customer's earlier ones in train.csv (src/history.py).
 customer_history:
-  tasks: []        # [] = off; add classification and/or regression, then retrain
-  impute: True     # median if it cannot be computed; False keeps NaN (HistGB / XGBoost, no selection)
+  tasks: [classification]        # [] = off; add classification and/or regression, then retrain
+  impute: False     # median if it cannot be computed; False keeps NaN (HistGB / XGBoost, no selection)
 
   repeat_rate:             # options of customer_repeat_rate only
     prior: 0.5             # rate of a customer with no closed window
     smoothing: 5           # weight of the prior, in purchases
-    half_life_days: null   # null = all purchases weigh the same; 365 = the weight halves every year
+    half_life_days: 365   # null = all purchases weigh the same; 365 = the weight halves every year
+
+  repeat_rate_before_categories: true   # preserve the V111 input order
 
   features:
     # --- Return ---
     - customer_repeat_rate         # share of earlier purchases followed by another within 90 days
     # --- Purchase cycle (gap = days between two purchases) ---
-    - median_days                  # typical gap
-    - current_to_median            # current gap / typical gap
-    - share_30                     # share of gaps up to 30 days
-    - share_60                     # share of gaps up to 60 days
-    - share_90                     # share of gaps up to 90 days
+    # - median_days                  # typical gap
+    # - current_to_median            # current gap / typical gap
+    # - share_30                     # share of gaps up to 30 days
+    # - share_60                     # share of gaps up to 60 days
+    # - share_90                     # share of gaps up to 90 days
     - relative_mad                 # how irregular the gaps are
-    - recent_to_older              # median of the last 3 gaps / median of the older ones
+    # - recent_to_older              # median of the last 3 gaps / median of the older ones
     # --- Value ---
-    - ticket_to_median             # this purchase / typical value
-    - ticket_rank                  # position of this value among the earlier ones (0 = lowest, 1 = highest)
-    - recent_ticket_ratio          # mean value of the last 90 days / mean value before that
-    - ticket_relative_mad          # how irregular the values are
+    # - ticket_to_median             # this purchase / typical value
+    # - ticket_rank                  # position of this value among the earlier ones (0 = lowest, 1 = highest)
+    # - recent_ticket_ratio          # mean value of the last 90 days / mean value before that
+    # - ticket_relative_mad          # how irregular the values are
     # --- Discount ---
-    - mean_discount                # mean discount rate of the earlier purchases
-    - discount_delta               # discount rate of this purchase - mean_discount
-    - discounted_share             # share of earlier purchases with a discount
+    # - mean_discount                # mean discount rate of the earlier purchases
+    # - discount_delta               # discount rate of this purchase - mean_discount
+    # - discounted_share             # share of earlier purchases with a discount
     # --- Habits (0 = always the same, 1 = never seen before) ---
-    - salesperson_unfamiliarity    # how unusual this salesperson is for the customer
-    - payment_type_unfamiliarity   # how unusual this payment type is
-    - transport_method_unfamiliarity   # how unusual this transport method is
+    # - salesperson_unfamiliarity    # how unusual this salesperson is for the customer
+    # - payment_type_unfamiliarity   # how unusual this payment type is
+    # - transport_method_unfamiliarity   # how unusual this transport method is
 
 preprocessing:
   numeric_imputer: median
@@ -289,7 +291,9 @@ tuning:
         model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
-  model: gradient_boosting   # params from `train --tune` (run classifier_gradient_boosting_20261214_175126)
+  model: hist_gradient_boosting  # classifier_hgb_v111
+  preprocessing: {log1p: false}
+  outliers: {enabled: false}
   candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
                adaboost, gradient_boosting, hist_gradient_boosting, xgboost]
   scale: [logistic_regression, knn, naive_bayes]
@@ -303,12 +307,13 @@ classification:
     adaboost: {n_estimators: 100, max_depth: 1, learning_rate: 0.5}
     gradient_boosting: {n_estimators: 89, learning_rate: 0.01866087260983082, max_depth: 2, min_samples_leaf: 10,
                         subsample: 0.6049206293088825}
-    hist_gradient_boosting: {class_weight: balanced, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+    hist_gradient_boosting: {class_weight: balanced, max_iter: 42, max_leaf_nodes: 16, learning_rate: 0.03925031372259428,
+                             min_samples_leaf: 50, l2_regularization: 0.026408083948468747}
     xgboost: {n_estimators: 143, max_depth: 4, learning_rate: 0.010275037017650224, min_child_weight: 1.6909973146392272,
               subsample: 0.7416108826641266, colsample_bytree: 0.6072046511293231, reg_lambda: 2.7965288260677506,
               n_jobs: -1}
   selection:
-    enabled: True
+    enabled: False
     min_votes: 2
     n_probes: 1
     forest_n_estimators: 200

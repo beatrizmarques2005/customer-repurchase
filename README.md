@@ -131,6 +131,8 @@ A saved run is predicted with the config and threshold stored in its report, so 
 
 Notebooks 03 and 04 save the models used by 05 and 06.
 
+The classification pipeline selects the decision threshold after fixing the model parameters. We also tested [joint tuning](https://github.com/beatrizmarques2005/customer-repurchase/tree/experiments/threshold-tuning), but it did not consistently improve holdout F1. [Section 4.1 of the classification notebook](notebooks/03_classification_pipeline.ipynb#4_1) compares the two approaches.
+
 ## 📁 Repository Structure
 
 ```

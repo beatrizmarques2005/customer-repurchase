@@ -143,7 +143,7 @@ class CustomerHistory(TransformerMixin, BaseEstimator):
 
 
 def add_history(steps: list, config: dict) -> None:
-    """Put ``CustomerHistory`` first in the pipeline steps and its features in the ``prep`` ColumnTransformer.
+    """Add customer history and optionally place repeat rate before one-hot features as in V111.
 
     Requires ``cv.strategy`` to be ``time`` because shuffled folds can include a validation purchase
     in the history of a later training purchase by the same customer.
@@ -155,5 +155,12 @@ def add_history(steps: list, config: dict) -> None:
     data_config = {key: value for key, value in config.items()
                    if key not in ("classification", "regression", "tuning", "cv")}
     numeric = Pipeline(_numeric_steps(config["preprocessing"])) if history["impute"] else "passthrough"
-    dict(steps)["prep"].transformers.append(("history", numeric, history["features"]))
+    blocks = dict(steps)["prep"].transformers
+    columns = list(history["features"])
+    if history.get("repeat_rate_before_categories") and "customer_repeat_rate" in columns:
+        position = next(i for i, block in enumerate(blocks) if block[0] == "categorical")
+        blocks.insert(position, ("repeat_rate", numeric, ["customer_repeat_rate"]))
+        columns.remove("customer_repeat_rate")
+    if columns:
+        blocks.append(("history", numeric, columns))
     steps.insert(0, ("history", CustomerHistory(data_config)))

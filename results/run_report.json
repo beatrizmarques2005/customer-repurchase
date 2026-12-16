@@ -1,6 +1,6 @@
 {
   "classification": {
-    "run_name": "classifier_gradient_boosting_20261216_112114",
+    "run_name": "classifier_hgb_v111",
     "rows": 6469,
     "dev_rows": 5311,
     "holdout_rows": 970,
@@ -9,29 +9,29 @@
     "cv": [
       {
         "metric": "f1",
-        "mean_train": 0.7369499691040471,
-        "mean_val": 0.7372961292165238,
-        "gap": -0.0003461601124766789,
-        "holdout": 0.7641255605381166
+        "mean_train": null,
+        "mean_val": 0.7276760480652167,
+        "gap": null,
+        "holdout": 0.751412429378531
       },
       {
         "metric": "roc_auc",
-        "mean_train": 0.7864016321487017,
-        "mean_val": 0.7760333633121508,
-        "gap": 0.010368268836550953,
-        "holdout": 0.8115711746690246
+        "mean_train": null,
+        "mean_val": 0.778881782473823,
+        "gap": null,
+        "holdout": 0.8211558321255557
       },
       {
         "metric": "accuracy",
-        "mean_train": 0.7137421724226163,
-        "mean_val": 0.704406779661017,
-        "gap": 0.009335392761599337,
-        "holdout": 0.7288659793814433
+        "mean_train": null,
+        "mean_val": 0.7123163841807909,
+        "gap": null,
+        "holdout": 0.7278350515463917
       }
     ],
-    "seconds": 9,
-    "threshold": 0.44,
-    "holdout_f1_at_threshold": 0.7878787878787878
+    "threshold": 0.38,
+    "holdout_f1_at_threshold": 0.8077544426494345,
+    "evaluation_source": "R17 archived validation and holdout predictions. Only the final classifier was refitted. Training scores and gaps were not recorded."
   },
   "regression": {
     "run_name": "regressor_hgb_v15_depth1",

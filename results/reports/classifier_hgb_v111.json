@@ -1,7 +1,7 @@
 {
   "run_name": "classifier_hgb_v111",
   "task": "classification",
-  "final": false,
+  "final": true,
   "trained_at": "2026-12-16T14:14:58",
   "commit": "b413fcb",
   "uncommitted_code_changes": false,

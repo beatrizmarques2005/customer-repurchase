@@ -17,7 +17,8 @@ from src.tuning import tune
 
 
 def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> None:
-    """Stage 1: cross-validate every ``<task>.candidates`` model with its default ``params``.
+    """Compare candidates, imputing missing history for models that require complete inputs.
+    Stage 1: cross-validate every ``<task>.candidates`` model with its default ``params``.
     Stage 2: tune the ``top_k`` best with Optuna and cross-validate them again with the best parameters.
 
     Everything uses the development rows only (the holdout stays untouched) and the same temporal
@@ -46,6 +47,9 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
             for name in names:
                 cfg = copy.deepcopy(config)
                 cfg[task]["model"] = name
+                history = cfg.get("customer_history") or {}
+                if task in history.get("tasks", []) and name not in ("hist_gradient_boosting", "xgboost"):
+                    history["impute"] = True
                 start = time.time()
                 best = {}
                 if tuned:

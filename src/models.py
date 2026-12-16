@@ -162,7 +162,7 @@ class VoteSelector(SelectorMixin, BaseEstimator):
 
 
 def make_pipeline(config: dict, task: str) -> Pipeline:
-    """Unfitted pipeline for ``config[task].model``.
+    """Build the task pipeline, applying its preprocessing and outlier overrides to shared defaults.
 
     missing -> outliers (optional) -> prep -> select (optional) -> scale (``<task>.scale``) -> model.
     With ``customer_history`` on for the task, a ``history`` step comes before ``missing``.
@@ -170,6 +170,10 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     or the number of trials would make the cache refit them.
     """
     spec = config[task]
+    config = config.copy()
+    for key in ("preprocessing", "outliers"):
+        if key in spec:
+            config[key] = {**(config.get(key) or {}), **spec[key]}
     registry = CLASSIFIERS if task == "classification" else REGRESSORS
     name = spec["model"]
     params = dict(spec["params"].get(name, {}))
