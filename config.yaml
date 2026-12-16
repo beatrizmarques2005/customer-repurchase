@@ -101,7 +101,7 @@ customer_history:
     smoothing: 5           # weight of the prior, in purchases
     half_life_days: 365   # null = all purchases weigh the same; 365 = the weight halves every year
 
-  repeat_rate_before_categories: true   # preserve the V111 input order
+  repeat_rate_before_categories: true   # preserve the V98 input order
 
   features:
     # --- Return ---
@@ -112,7 +112,7 @@ customer_history:
     # - share_30                     # share of gaps up to 30 days
     # - share_60                     # share of gaps up to 60 days
     # - share_90                     # share of gaps up to 90 days
-    - relative_mad                 # how irregular the gaps are
+    # - relative_mad                 # how irregular the gaps are
     # - recent_to_older              # median of the last 3 gaps / median of the older ones
     # --- Value ---
     # - ticket_to_median             # this purchase / typical value
@@ -291,7 +291,7 @@ tuning:
         model__reg_lambda: {type: float, low: 0.001, high: 10, log: True}
 
 classification:
-  model: hist_gradient_boosting  # classifier_hgb_v111
+  model: hist_gradient_boosting  # classifier_hgb_v98
   preprocessing: {log1p: false}
   outliers: {enabled: false}
   candidates: [logistic_regression, knn, naive_bayes, decision_tree, random_forest, oblique_random_forest,
