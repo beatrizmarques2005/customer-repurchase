@@ -29,6 +29,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 from sklearn.compose import TransformedTargetRegressor
 from xgboost import XGBClassifier, XGBRegressor
 
+from src.history import add_history
 from src.preprocessing import make_preprocessor, make_missing_handler, OutlierClipper
 
 
@@ -164,6 +165,7 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     """Unfitted pipeline for ``config[task].model``.
 
     missing -> outliers (optional) -> prep -> select (optional) -> scale (``<task>.scale``) -> model.
+    With ``customer_history`` on for the task, a ``history`` step comes before ``missing``.
     The first two steps get only the config sections they read: with the whole config, changing the model
     or the number of trials would make the cache refit them.
     """
@@ -177,6 +179,8 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     if (config.get("outliers") or {}).get("enabled", False):
         steps.append(("outliers", OutlierClipper({"outliers": config["outliers"]})))
     steps.append(("prep", make_preprocessor(config)))
+    if task in (config.get("customer_history") or {}).get("tasks", []):
+        add_history(steps, config)   # new first step, and its features in "prep"
     sel_cfg = spec.get("selection") or {}
     if sel_cfg.get("enabled", False):
         # Every key except "enabled" is a VoteSelector argument.
