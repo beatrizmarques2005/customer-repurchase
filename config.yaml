@@ -15,7 +15,7 @@ seed: 42
 # The results are the same with and without it (notebook 07); the folder can be deleted at any time.
 cache:
   enabled: True
-  dir: .cache/pipeline   # ignored by Git
+  dir: .cache/joana-r02   # ignored by Git
 
 columns:
   id: ID
@@ -93,38 +93,16 @@ features:
 
 # Features comparing each purchase with the customer's earlier ones in train.csv (src/history.py).
 customer_history:
-  tasks: []        # [] = off; add classification and/or regression, then retrain
+  tasks: [regression]        # [] = off; add classification and/or regression, then retrain
   impute: True     # median if it cannot be computed; False keeps NaN (HistGB / XGBoost, no selection)
 
   repeat_rate:             # options of customer_repeat_rate only
     prior: 0.5             # rate of a customer with no closed window
     smoothing: 5           # weight of the prior, in purchases
-    half_life_days: null   # null = all purchases weigh the same; 365 = the weight halves every year
+    half_life_days: 730   # null = all purchases weigh the same; 365 = the weight halves every year
 
   features:
-    # --- Return ---
-    - customer_repeat_rate         # share of earlier purchases followed by another within 90 days
-    # --- Purchase cycle (gap = days between two purchases) ---
-    - median_days                  # typical gap
-    - current_to_median            # current gap / typical gap
-    - share_30                     # share of gaps up to 30 days
-    - share_60                     # share of gaps up to 60 days
-    - share_90                     # share of gaps up to 90 days
-    - relative_mad                 # how irregular the gaps are
-    - recent_to_older              # median of the last 3 gaps / median of the older ones
-    # --- Value ---
-    - ticket_to_median             # this purchase / typical value
-    - ticket_rank                  # position of this value among the earlier ones (0 = lowest, 1 = highest)
-    - recent_ticket_ratio          # mean value of the last 90 days / mean value before that
-    - ticket_relative_mad          # how irregular the values are
-    # --- Discount ---
-    - mean_discount                # mean discount rate of the earlier purchases
-    - discount_delta               # discount rate of this purchase - mean_discount
-    - discounted_share             # share of earlier purchases with a discount
-    # --- Habits (0 = always the same, 1 = never seen before) ---
-    - salesperson_unfamiliarity    # how unusual this salesperson is for the customer
-    - payment_type_unfamiliarity   # how unusual this payment type is
-    - transport_method_unfamiliarity   # how unusual this transport method is
+    - customer_repeat_rate
 
 preprocessing:
   numeric_imputer: median
@@ -203,7 +181,7 @@ cv:
     selection_metric: neg_mean_absolute_error
 
 tuning:
-  n_trials: 100   # Optuna trials per model in `train --tune` and `compare`
+  n_trials: 50   # Optuna trials per model in `train --tune` and `compare`
   top_k: 3
   search_spaces:
     classification:
@@ -329,7 +307,7 @@ regression:
                              min_samples_leaf: 80, l2_regularization: 10, max_features: 0.59}
     xgboost: {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
   selection:
-    enabled: True
+    enabled: False
     min_votes: 2
     n_probes: 5
     forest_n_estimators: 200

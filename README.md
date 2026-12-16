@@ -52,7 +52,7 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 | `python main.py client customer_id=258332 purchase_date=2025-03-01 "Total Bruto=300" "Total Liquido=280" "Total a Pagar=344"` | Returning customer: the purchase history is rebuilt from `train.csv` |
 | `python main.py client customer_id=999999 purchase_date=2025-03-01 "Total Bruto=300"` | New customer (first purchase) |
 | `python main.py history` | Rebuilds `results/<task>_model_comparison.csv` from the saved reports, without training |
-| `python main.py explain` | SHAP plots and importances of both models in `results/explain/` |
+| `python main.py explain` | SHAP plots, SHAP importances and permutation importances of both models in `results/explain/` |
 | `streamlit run app/app.py` | Runs the app locally (needs the trained models) |
 
 `--task` also accepts `classification` or `regression`. With `--final`, training writes the CV and holdout scores of the main models to `results/<task>_cv.csv` and a summary to `results/run_report.json`.
@@ -65,7 +65,25 @@ The spend is predicted only for purchases the classifier says will return (0 oth
 
 ### Cache
 
-`train` and `compare` keep the fitted preprocessing and feature selection of each fold in `.cache/pipeline/`, so they are computed once and reused by the next trials, stages and commands. The results are the same, only faster (notebook 07). Editing any file in `src/` starts a new cache. The `seconds` of a run depend on what was already cached, so compare times only with the cache off. Set `cache.enabled: False` in `config.yaml` to turn it off, and delete the folder after changing the library versions.
+`train` and `compare` keep the fitted preprocessing and feature selection of each fold in `.cache/pipeline/`, so they are computed once and reused by the next trials, stages and commands. The results are the same, only faster (notebook 07). Editing any file in `src/` starts a new cache. The `seconds` of a run depend on what was already cached, so compare times only with the cache off. Set `cache.enabled: False` in `config.yaml` to turn it off, and delete the folder after changing the library versions or the data files.
+
+### Customer history features
+
+`src/history.py` can add 18 features that compare each purchase with the customer's earlier ones in `train.csv`. They are **off by default** and the main models do not use them.
+
+| Group | What the features describe |
+|---|---|
+| Return | Share of the earlier purchases that were followed by another within 90 days |
+| Purchase cycle | The customer's typical gap between purchases, how regular it is and how the current gap compares |
+| Value | This purchase against the customer's usual value |
+| Discount | This discount against the customer's usual discount |
+| Habits | How unusual the salesperson, payment type and transport method are for the customer |
+
+To try them, set `customer_history.tasks` in `config.yaml` to `[classification]`, `[regression]` or both, and run `train`. The list of features and their options are in the same section.
+
+- **No leakage:** a purchase only sees purchases from earlier dates, up to the last date of the training fold, and an earlier purchase counts as a return or not only after its 90 days have passed. Test rows never see each other. This needs `cv.strategy: time`; any other strategy is an error.
+- **Test set:** the history stops at the end of `train.csv`, so it does not include the purchases a customer made after that.
+- **Missing values:** features that cannot be computed (such as the typical gap of a new customer) get the median. `impute: False` keeps them empty, which only works with `decision_tree`, `random_forest`, `hist_gradient_boosting` or `xgboost`, and with `selection.enabled: False`.
 
 ### Saving and comparing runs
 
@@ -118,7 +136,7 @@ Notebooks 03 and 04 save the models used by 05 and 06.
 ```
 customer-repurchase/
 ├── data/                  # train.csv, test.csv, clientes.csv, sample_submission.csv
-├── app/                   # Streamlit app (app.py, theme, i18n, report PDF, views/ for the six pages)
+├── app/                   # Streamlit app (app.py, theme, i18n, report PDF, views/ for the seven pages)
 ├── examples/purchase.json # client input example
 ├── notebooks/             # 01-07
 ├── outputs/               # submission.csv (Kaggle) and regression_predictions.csv
@@ -127,6 +145,7 @@ customer-repurchase/
 │   ├── data.py            # loading, customer join, client history
 │   ├── cleaning.py        # validity rules
 │   ├── features.py        # feature columns
+│   ├── history.py         # customer history features (optional)
 │   ├── preprocessing.py   # feature engineering, outlier clipping, ColumnTransformer
 │   ├── imputation.py      # missing-value handler
 │   ├── missing_values.py  # missing-mechanism diagnostics
