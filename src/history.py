@@ -54,10 +54,12 @@ def commercial_features(past: pd.DataFrame, row: pd.Series, amount: str) -> dict
     median, typical = np.median(amounts), np.mean(discounts)
     out = {"mean_discount": typical, "discount_delta": row["discount_rate"] - typical,
            "discounted_share": (discounts > 0).mean()}
+    valid_median = np.isfinite(median) and median > 0
     if pd.notna(row[amount]):
-        out["ticket_to_median"] = row[amount] / median
+        if valid_median:
+            out["ticket_to_median"] = row[amount] / median
         out["ticket_rank"] = ((amounts < row[amount]).mean() + (amounts <= row[amount]).mean()) / 2
-    if len(amounts) >= 3:
+    if len(amounts) >= 3 and valid_median:
         out["ticket_relative_mad"] = np.median(np.abs(amounts - median)) / median
     for column in CATEGORIES:
         seen = Counter(past[column].dropna())
@@ -99,7 +101,8 @@ class CustomerHistory(TransformerMixin, BaseEstimator):
         return self
 
     @staticmethod
-    def _gap(row: pd.DataFrame | pd.Series, previous: pd.DataFrame | pd.Series, date: str):
+    def _gap(row: pd.DataFrame | pd.Series, previous: pd.DataFrame | pd.Series,
+             date: str) -> pd.Series | float:
         """Days since the previous purchase; when missing, the date difference if no purchase is skipped."""
         gap = row["days_since_previous_purchase"]
         consecutive = row["prior_purchase_count"] == previous["prior_purchase_count"] + 1
@@ -140,7 +143,13 @@ class CustomerHistory(TransformerMixin, BaseEstimator):
 
 
 def add_history(steps: list, config: dict) -> None:
-    """Put ``CustomerHistory`` first in the pipeline steps and its features in the ``prep`` ColumnTransformer."""
+    """Put ``CustomerHistory`` first in the pipeline steps and its features in the ``prep`` ColumnTransformer.
+
+    Requires ``cv.strategy`` to be ``time`` because shuffled folds can include a validation purchase
+    in the history of a later training purchase by the same customer.
+    """
+    if config["cv"]["strategy"] != "time":
+        raise ValueError("Customer history requires cv.strategy='time'.")
     history = config["customer_history"]
     # Without the sections of the models and the tuning, so that changing them does not make the cache refit this step.
     data_config = {key: value for key, value in config.items()
