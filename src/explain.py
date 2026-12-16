@@ -33,16 +33,24 @@ def transformed(pipeline, x: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(np.asarray(matrix, dtype=float), columns=names, index=x.index)
 
 def permutation_importances(pipeline, x: pd.DataFrame, y: pd.Series, dates: pd.Series, config: dict, task: str, n_repeats: int = 5) -> pd.Series:
-    """Calculate permutation importance on temporal validation folds."""
+    """Calculate permutation importance on temporal validation folds.
+
+    Customer history is computed once per fold, before shuffling: it is slow, and its features are then
+    ranked by their own names instead of through the customer ID and date used to build them.
+    """
     metric = config["cv"][task]["selection_metric"]
     splits = splitter(config, task, dates)
     drops = []
     for train_idx, val_idx in splits:
         model = clone(pipeline)
         model.fit(x.iloc[train_idx], y.iloc[train_idx])
+        x_val = x.iloc[val_idx]
+        if "history" in model.named_steps:
+            x_val = model[:1].transform(x_val)
+            model = model[1:]
         result = permutation_importance(
             model,
-            x.iloc[val_idx],
+            x_val,
             y.iloc[val_idx],
             scoring=metric,
             n_repeats=n_repeats,
@@ -56,7 +64,7 @@ def permutation_importances(pipeline, x: pd.DataFrame, y: pd.Series, dates: pd.S
             "importance": drops.mean(axis=0),
             "std": drops.std(axis=0, ddof=1)
         },
-        index=x.columns
+        index=x_val.columns
     )
     return importance.sort_values("importance", ascending=False)
 
