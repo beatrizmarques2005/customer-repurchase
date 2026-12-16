@@ -105,7 +105,7 @@ outliers:
   factor: 1.5
   lower: 0.01          # quantile only
   upper: 0.99
-  columns: [Total Bruto, Custo, N_ Detalhes] #, prior_total_spend, spend_365d
+  columns: [Total Bruto, Custo, N_ Detalhes, prior_total_spend, spend_365d] #, prior_total_spend, spend_365d
 
 missing_values:
   enabled: True
@@ -159,7 +159,7 @@ cv:
     selection_metric: f1
   regression:
     metrics: [neg_mean_absolute_error, neg_root_mean_squared_error, r2]
-    selection_metric: r2
+    selection_metric: neg_mean_absolute_error
 
 # Optuna search spaces (pipeline parameter names), used by `train --tune` and `compare`.
 tuning:
@@ -231,11 +231,11 @@ tuning:
         model__subsample: {type: float, low: 0.5, high: 1.0}
         model__loss: {type: categorical, choices: [squared_error, huber]}
       hist_gradient_boosting:
-         model__max_iter:          {type: int,   low: 20,    high: 400, log: True}
-         model__learning_rate:     {type: float, low: 0.01,  high: 0.08, log: True}
-         model__max_leaf_nodes:    {type: int,   low: 4,     high: 31,  log: True}
-         model__min_samples_leaf:  {type: int,   low: 15,    high: 150, log: True}
-         model__l2_regularization: {type: float, low: 1, high: 30, log: True}
+         model__max_iter:          {type: int,   low: 50,    high: 100, log: True}
+         model__learning_rate:     {type: float, low: 0.08,  high: 0.18, log: True}
+         model__max_leaf_nodes:    {type: int,   low: 8,     high: 31,  log: True}
+         model__min_samples_leaf:  {type: int,   low: 50,    high: 150, log: True}
+         model__l2_regularization: {type: float, low: 1, high: 20, log: True}
          model__max_depth:         {type: categorical, choices: [null, 3, 4, 6]}
          model__max_features:      {type: float, low: 0.3,   high: 1.0}
       xgboost:
@@ -260,7 +260,7 @@ classification:
     random_forest:          {n_estimators: 198, max_depth: 6, min_samples_leaf: 21, max_features: 0.3, n_jobs: -1, class_weight: balanced}
     oblique_random_forest:  {n_estimators: 200, n_components: 10, min_samples_leaf: 10, n_jobs: -1}
     adaboost:               {n_estimators: 100, max_depth: 1, learning_rate: 0.5}
-    gradient_boosting:      {n_estimators: 100, max_depth: 3, learning_rate: 0.05}
+    gradient_boosting:      {n_estimators: 89, learning_rate: 0.01866087260983082, max_depth: 2, min_samples_leaf: 10, subsample: 0.6049206293088825}
     hist_gradient_boosting: {class_weight: balanced, max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
     xgboost:                {n_estimators: 143, max_depth: 4, learning_rate: 0.010275037017650224, min_child_weight: 1.6909973146392272,
                              subsample: 0.7416108826641266, colsample_bytree: 0.6072046511293231, reg_lambda: 2.7965288260677506,
@@ -283,7 +283,7 @@ regression:
     random_forest:          {n_estimators: 200, max_depth: null, min_samples_leaf: 30, max_features: 1.0, n_jobs: -1}
     gradient_boosting:      {n_estimators: 333, max_depth: 2, learning_rate: 0.028180680291847244, min_samples_leaf: 77,
                              subsample: 0.7200762468698007, loss: huber}
-    hist_gradient_boosting: {max_iter: 100, max_leaf_nodes: 15, learning_rate: 0.08}
+    hist_gradient_boosting: {max_iter: 28, max_leaf_nodes: 7, min_samples_leaf: 31, l2_regularization: 0.2600005100199448, max_depth: 3, max_features: 0.5913971373529089}
     xgboost:                {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
   selection:
     enabled: True
