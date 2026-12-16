@@ -21,10 +21,20 @@ def feature_columns(config: dict) -> tuple[list[str], list[str]]:
     return numeric, categorical
 
 
+def history_keys(config: dict) -> list[str]:
+    """Columns the customer-history step needs besides the features; empty when no task uses it."""
+    if not (config.get("customer_history") or {}).get("tasks"):
+        return []
+    return [config["columns"]["customer_id"], config["columns"]["date"], config["client"]["history_amount_column"]]
+
+
 def make_features(frame: pd.DataFrame, config: dict) -> pd.DataFrame:
     """Clean, engineer and select the configured feature columns (same code for train, test and client)."""
     from src.preprocessing import engineer_features, select_and_type
 
     frame = clean(frame, config)
     frame = engineer_features(frame, config)
-    return select_and_type(frame, config)
+    inputs = select_and_type(frame, config)
+    for column in history_keys(config):
+        inputs[column] = frame.get(column, pd.NA)
+    return inputs
