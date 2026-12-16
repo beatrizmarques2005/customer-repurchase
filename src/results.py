@@ -1,7 +1,8 @@
-"""Run names and run reports: every trained model gets a name and a JSON report with that same name."""
+"""Run names, run reports (a JSON per trained model, with the same name) and the comparison of all runs."""
 import json
 import re
 import subprocess
+from io import StringIO
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from src.data import path
 # Main models are models/<prefix>.joblib; every run is models/<prefix>_<name>.joblib.
 PREFIX = {"classification": "classifier", "regression": "regressor"}
 NAME_PATTERN = re.compile(r"[A-Za-z0-9_-]+")
+CONFLICT_LINE = re.compile(r"^(<{7}|={7}|>{7}|\|{7}).*\n?", re.MULTILINE)   # left by a Git merge conflict
 
 
 def check_name(name: str) -> None:
@@ -76,39 +78,67 @@ def save_report(report: dict, file: Path) -> None:
 
 
 def comparison_row(report: dict) -> dict:
-    """One row of ``results/<task>_model_comparison.csv`` from a run report: CV validation means and train means."""
-    cv = pd.DataFrame(report["cv"]).set_index("metric")
+    """One row of ``results/<task>_model_comparison.csv`` from a run report.
+
+    Each metric has its CV validation mean under its own name, then ``_train`` (CV train mean), ``_gap`` (how much
+    better the model does on train than on validation: overfitting) and ``_holdout`` (empty for ``compare`` runs).
+    """
     row = {"run_name": report["run_name"], "model": report["model"],
-           "stage": "tuned" if report.get("tuned") else "default"}
-    row.update(cv["mean_val"].to_dict())
-    row.update({f"{metric}_train": value for metric, value in cv["mean_train"].items()})
+           "stage": "tuned" if report.get("tuned") else "default", "trained_at": report.get("trained_at")}
+    for scores in report["cv"]:
+        metric = scores["metric"]
+        row.update({metric: scores["mean_val"], f"{metric}_train": scores["mean_train"],
+                    f"{metric}_gap": scores["gap"], f"{metric}_holdout": scores.get("holdout")})
     row["seconds"] = report.get("seconds")
     row["best_params"] = json.dumps(report.get("best_params", {}))
     return row
 
 
-def add_to_comparison(config: dict, root: Path, task: str, rows: list[dict]) -> None:
-    """Add rows to ``results/<task>_model_comparison.csv``, the history of every ``train`` and ``compare`` run.
+def _saved_rows(file: Path) -> list[dict]:
+    """Rows already in a comparison file, also when it has an unresolved Git merge conflict.
 
-    The file keeps the columns it already has (extra ``<metric>_train`` values are dropped). A row whose
-    ``run_name``, ``model`` and ``stage`` are already there is skipped. Sorted by the selection metric.
+    The conflict lines are dropped. Both versions may be there, each with its own header and columns, so every
+    header starts a new table.
+    """
+    if not file.exists():
+        return []
+    text = CONFLICT_LINE.sub("", file.read_text(encoding="utf-8"))
+    tables = [table for table in re.split(r"^(?=run_name,)", text, flags=re.MULTILINE) if table.strip()]
+    # The default float parser can change the last digit.
+    return [row for table in tables
+            for row in pd.read_csv(StringIO(table), float_precision="round_trip").to_dict(orient="records")]
+
+
+def add_to_comparison(config: dict, root: Path, task: str, rows: list[dict]) -> None:
+    """Rewrite ``results/<task>_model_comparison.csv``, the history of every ``train`` and ``compare`` run.
+
+    ``train`` runs are read again from their reports, the files the app shows, so both always have the same runs
+    and scores: deleting a report also removes its row. ``compare`` runs have no report: their rows stay as they
+    are in the file, and ``rows`` adds new ones.
+    When ``run_name``, ``model`` and ``stage`` repeat, the report wins. Sorted by the selection metric.
     """
     file = path(config, root, "results_dir") / f"{task}_model_comparison.csv"
     metric = config["cv"][task]["selection_metric"]
-    name = metric.removeprefix("neg_")
-    new = pd.DataFrame(rows)
-    if file.exists():
-        old = pd.read_csv(file, float_precision="round_trip")   # the default parser can change the last digit
-        table = pd.concat([old, new], ignore_index=True)[old.columns]
-    else:
-        table = new[[c for c in new.columns if not c.endswith("_train") or c == f"{name}_train"]]
+    reports = sorted(path(config, root, "reports_dir").glob(f"{PREFIX[task]}_*.json"))
+    from_reports = [comparison_row(json.loads(report.read_text(encoding="utf-8"))) for report in reports]
+    without_report = [row for row in _saved_rows(file) if not row["run_name"].startswith(f"{PREFIX[task]}_")]
+    table = pd.DataFrame(from_reports + without_report + rows)
+    if table.empty:
+        return
     table = table.drop_duplicates(["run_name", "model", "stage"], keep="first")
     # Older reports have no "seconds", so some cells are empty. With empty cells pandas turns an integer
     # column into float and writes 346 as 346.0; "Int64" is pandas' integer type that allows empty cells.
     table = table.astype({"seconds": "Int64"})
-    table = table.sort_values(name, ascending=metric.startswith("neg_"), kind="stable")
+    table = table.sort_values(metric.removeprefix("neg_"), ascending=metric.startswith("neg_"), kind="stable")
     file.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(file, index=False)
+
+
+def run_history(config: dict, root: Path) -> None:
+    """Rebuild both comparison files from the saved reports, without training (e.g. after a Git merge)."""
+    for task in PREFIX:
+        add_to_comparison(config, root, task, [])
+        print(f"updated: {(path(config, root, 'results_dir') / f'{task}_model_comparison.csv').relative_to(root)}")
 
 
 def load_run(models_dir: Path, reports_dir: Path, task: str, name: str) -> tuple[Pipeline, dict]:

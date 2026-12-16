@@ -10,10 +10,11 @@ from src.explain import run_explain
 from src.predict import run_predict
 from src.train import run_train
 from src.compare import run_compare
+from src.results import run_history
 
 
 def main() -> None:
-    """Parse the subcommand (train, predict, client, compare, explain) and run it with ``config.yaml``."""
+    """Parse the subcommand (train, predict, client, compare, history, explain) and run it with ``config.yaml``."""
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="command", required=True)
     train = sub.add_parser("train")
@@ -31,6 +32,7 @@ def main() -> None:
     compare = sub.add_parser("compare")
     compare.add_argument("--task", choices=["classification", "regression", "all"], default="all")
     compare.add_argument("--top", type=int, help="models tuned in stage 2 (default: tuning.top_k)")
+    sub.add_parser("history", help="rebuild results/<task>_model_comparison.csv from the saved reports")
     client = sub.add_parser("client")
     client.add_argument("--input", type=Path)
     client.add_argument("fields", nargs="*", help="key=value purchase fields")
@@ -45,6 +47,8 @@ def main() -> None:
         run_explain(config, root, args.row)
     elif args.command == "compare":
         run_compare(config, root, args.task, args.top)
+    elif args.command == "history":
+        run_history(config, root)
     else:
         run_client(config, root, args.input, args.fields)
 

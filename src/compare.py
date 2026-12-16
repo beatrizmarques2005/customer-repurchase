@@ -1,6 +1,5 @@
 """Model assessment: every candidate under the same development CV, then Optuna on the best ones."""
 import copy
-import json
 import time
 from datetime import datetime
 from pathlib import Path
@@ -12,7 +11,7 @@ from src.data import purchases
 from src.evaluate import evaluate
 from src.models import make_pipeline
 from src.preprocessing import clean_training_rows
-from src.results import add_to_comparison
+from src.results import add_to_comparison, comparison_row
 from src.train import task_data
 from src.tuning import tune
 
@@ -28,7 +27,8 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
     """
     memory = open_cache(config, root)
     frame = clean_training_rows(purchases(config, root, "train"), config)
-    run = f"compare_{datetime.now():%Y%m%d_%H%M%S}"
+    started = datetime.now()
+    run = f"compare_{started:%Y%m%d_%H%M%S}"
     top_k = top_k or config["tuning"].get("top_k", 3)
     tasks = ["classification", "regression"] if selected == "all" else [selected]
     for task in tasks:
@@ -52,11 +52,10 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
                     best, _ = tune(cfg, task, x_dev, y_dev, dates_dev, memory)
                 pipeline = make_pipeline(cfg, task).set_params(**best, memory=memory)
                 table = evaluate(pipeline, x_dev, y_dev, cfg, task, dates_dev)
-                row = {"run_name": run, "model": name, "stage": stage}
-                row.update(table.set_index("metric")["mean_val"].to_dict())
-                row.update({f"{m}_train": v for m, v in table.set_index("metric")["mean_train"].items()})
-                row["seconds"] = round(time.time() - start)
-                row["best_params"] = json.dumps(best)
+                row = comparison_row({"run_name": run, "model": name, "tuned": tuned,
+                                      "trained_at": started.isoformat(timespec="seconds"),
+                                      "cv": table.to_dict(orient="records"),
+                                      "seconds": round(time.time() - start), "best_params": best})
                 rows.append(row)
                 print(f"{task} | {stage:7s} | {name:24s} | {name_in_table} = {row[name_in_table]:.4f}", flush=True)
 
