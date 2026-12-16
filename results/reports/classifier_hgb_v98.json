@@ -1,9 +1,9 @@
 {
   "run_name": "classifier_hgb_v98",
   "task": "classification",
-  "final": false,
-  "trained_at": "2026-12-16T14:14:21",
-  "commit": "b413fcb",
+  "final": true,
+  "trained_at": "2026-12-16T16:43:10",
+  "commit": "b4868e2",
   "uncommitted_code_changes": false,
   "model": "hist_gradient_boosting",
   "model_params": {
@@ -37,42 +37,29 @@
   "cv": [
     {
       "metric": "f1",
-      "mean_train": null,
+      "mean_train": 0.7726565591984011,
       "mean_val": 0.7262093045814163,
-      "gap": null,
+      "gap": 0.046447254616984845,
       "holdout": 0.7521047708138447
     },
     {
       "metric": "roc_auc",
-      "mean_train": null,
+      "mean_train": 0.8523128528534721,
       "mean_val": 0.7794793555275507,
-      "gap": null,
+      "gap": 0.07283349732592148,
       "holdout": 0.8200455631346373
     },
     {
       "metric": "accuracy",
-      "mean_train": null,
+      "mean_train": 0.76489953521059,
       "mean_val": 0.7125423728813558,
-      "gap": null,
+      "gap": 0.05235716232923415,
       "holdout": 0.7268041237113402
     }
   ],
+  "seconds": 228,
   "threshold": 0.39,
   "holdout_f1_at_threshold": 0.806930693069307,
-  "pooled_f1_at_threshold": 0.7432357813362783,
-  "kaggle": {
-    "file": "ATI_Group_10_Version98.csv",
-    "ref": 59873912,
-    "public_score": 0.81055,
-    "sha256": "ed64f70eeae22846ba96d32bb31e9ec525cb2a130717fcabdfa23621c0ce23ca"
-  },
-  "evaluation_source": "R15 archived validation and holdout predictions. Only the final classifier was refitted. Training scores and gaps were not recorded.",
-  "feature_blocks": [
-    "numeric",
-    "repeat_rate",
-    "categorical"
-  ],
-  "final_fit_seconds": 24,
   "config": {
     "paths": {
       "data_dir": "data",
@@ -211,6 +198,7 @@
         "smoothing": 5,
         "half_life_days": 365
       },
+      "repeat_rate_before_categories": true,
       "features": [
         "customer_repeat_rate"
       ]
@@ -223,7 +211,7 @@
       "onehot_min_frequency": 10,
       "rare_min_frequency": 10,
       "scaler": "None",
-      "log1p": false,
+      "log1p": true,
       "log1p_columns": [
         "Total Bruto",
         "Total Imp_",
@@ -247,7 +235,7 @@
       ]
     },
     "outliers": {
-      "enabled": false,
+      "enabled": true,
       "method": "iqr",
       "factor": 1.5,
       "lower": 0.01,
@@ -255,7 +243,9 @@
       "columns": [
         "Total Bruto",
         "Custo",
-        "N_ Detalhes"
+        "N_ Detalhes",
+        "prior_total_spend",
+        "spend_365d"
       ]
     },
     "missing_values": {
@@ -697,22 +687,21 @@
               "type": "categorical",
               "choices": [
                 null,
+                1,
                 2,
-                3,
-                4,
-                6
+                3
               ]
             },
             "model__max_leaf_nodes": {
               "type": "int",
-              "low": 8,
-              "high": 31,
+              "low": 4,
+              "high": 20,
               "log": true
             },
             "model__min_samples_leaf": {
               "type": "int",
-              "low": 50,
-              "high": 150,
+              "low": 20,
+              "high": 100,
               "log": true
             },
             "model__l2_regularization": {
@@ -767,6 +756,12 @@
     },
     "classification": {
       "model": "hist_gradient_boosting",
+      "preprocessing": {
+        "log1p": false
+      },
+      "outliers": {
+        "enabled": false
+      },
       "candidates": [
         "logistic_regression",
         "knn",
@@ -818,9 +813,11 @@
           "learning_rate": 0.5
         },
         "gradient_boosting": {
-          "n_estimators": 100,
-          "max_depth": 3,
-          "learning_rate": 0.05
+          "n_estimators": 89,
+          "learning_rate": 0.01866087260983082,
+          "max_depth": 2,
+          "min_samples_leaf": 10,
+          "subsample": 0.6049206293088825
         },
         "hist_gradient_boosting": {
           "class_weight": "balanced",
@@ -918,5 +915,17 @@
     "explain": {
       "max_rows": 500
     }
+  },
+  "pooled_f1_at_threshold": 0.7432357813362783,
+  "feature_blocks": [
+    "numeric",
+    "repeat_rate",
+    "categorical"
+  ],
+  "kaggle": {
+    "file": "ATI_Group_10_Version98.csv",
+    "ref": 59873912,
+    "public_score": 0.81055,
+    "sha256": "ed64f70eeae22846ba96d32bb31e9ec525cb2a130717fcabdfa23621c0ce23ca"
   }
 }
