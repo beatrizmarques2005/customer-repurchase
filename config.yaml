@@ -289,7 +289,7 @@ regression:
     random_forest:          {n_estimators: 200, max_depth: null, min_samples_leaf: 30, max_features: 1.0, n_jobs: -1}
     gradient_boosting:      {n_estimators: 333, max_depth: 2, learning_rate: 0.028180680291847244, min_samples_leaf: 77,
                              subsample: 0.7200762468698007, loss: huber}
-    hist_gradient_boosting: {max_iter: 28, max_leaf_nodes: 7, min_samples_leaf: 31, l2_regularization: 0.2600005100199448, max_depth: 3, max_features: 0.5913971373529089}
+    hist_gradient_boosting: {max_iter: 150, max_leaf_nodes: 4, min_samples_leaf: 80, l2_regularization: 10, max_depth: 2, max_features: 0.59, learning_rate: 0.03}
     xgboost:                {n_estimators: 200, max_depth: 4, learning_rate: 0.05, n_jobs: -1}
   selection:
     enabled: True
