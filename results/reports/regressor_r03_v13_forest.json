@@ -1,0 +1,54 @@
+{
+  "run_name": "regressor_r03_v13_forest",
+  "task": "regression",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "random_forest",
+  "model_params": {
+    "n_estimators": 500,
+    "max_depth": 5,
+    "min_samples_leaf": 45,
+    "max_features": 0.6,
+    "n_jobs": 4
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "mean_absolute_error",
+      "mean_train": null,
+      "mean_val": 1269.519873200843,
+      "gap": null,
+      "holdout": null
+    },
+    {
+      "metric": "root_mean_squared_error",
+      "mean_train": null,
+      "mean_val": 2025.7920060177707,
+      "gap": null,
+      "holdout": null
+    },
+    {
+      "metric": "r2",
+      "mean_train": 0.3775281135607396,
+      "mean_val": 0.3194369774457258,
+      "gap": 0.0580911361150137,
+      "holdout": null
+    }
+  ],
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores from the saved experiment table, on the five development folds only. The holdout was not used. Training date and configuration were not recorded.",
+  "provenance": {
+    "round": "Regression R3",
+    "local_version": "V13",
+    "base_run": "regressor_hist_gradient_boosting_20261216_103851",
+    "changes": "Random forest with strong regularisation.",
+    "sources": [
+      "experiments/regression/r03/ (local): summary.csv, selected_folds.csv, trials.csv"
+    ]
+  },
+  "config": null
+}

@@ -1,0 +1,81 @@
+{
+  "run_name": "classifier_r15_v102_vote-selector",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "hist_gradient_boosting",
+  "model_params": {
+    "categorical_features": "from_dtype",
+    "class_weight": "balanced",
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.026408083948468747,
+    "learning_rate": 0.03925031372259428,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 42,
+    "max_leaf_nodes": 16,
+    "min_samples_leaf": 50,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.727438014317397,
+      "gap": null,
+      "holdout": 0.7659574468085106
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.772903348759149,
+      "gap": null,
+      "holdout": 0.8107113256301497
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7111864406779661,
+      "gap": null,
+      "holdout": 0.7391752577319588
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.41,
+  "pooled_f1_at_threshold": 0.7425908667287978,
+  "holdout_f1_at_threshold": 0.7892976588628763,
+  "kaggle": {
+    "file": "ATI_Group_10_Version102.csv",
+    "ref": 59873934,
+    "public_score": 0.80402,
+    "sha256": "8842491c05933e887b6d3b8f7669b2691a86cb2713cfc9e25ab19d11fc619e18"
+  },
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from the archived validation and holdout predictions, checked against the saved result tables. Training scores, training date and configuration were not recorded.",
+  "provenance": {
+    "round": "R15",
+    "kaggle_version": 102,
+    "base_run": "classifier_f1-r4-hgb-42-min50",
+    "changes": "Adds feature selection with VoteSelector inside each fold.",
+    "sources": [
+      "outputs/others/r15-historico/ (local): Holdout.csv",
+      "branch experiments/customer-behaviour: experiments/r15/"
+    ]
+  },
+  "config": null
+}

@@ -1,0 +1,65 @@
+{
+  "run_name": "classifier_seasonal-r4_v16_peak-month",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "gradient_boosting",
+  "model_params": {
+    "ccp_alpha": 0.0,
+    "criterion": "deprecated",
+    "init": null,
+    "learning_rate": 0.01866087260983082,
+    "loss": "log_loss",
+    "max_depth": 2,
+    "max_features": null,
+    "max_leaf_nodes": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 10,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "n_estimators": 89,
+    "n_iter_no_change": null,
+    "random_state": 42,
+    "subsample": 0.6049206293088825,
+    "tol": 0.0001,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": 0.7366017968863869,
+      "mean_val": 0.7379737045075924,
+      "gap": -0.0013719076212053594,
+      "holdout": null
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7762853070308349,
+      "gap": null,
+      "holdout": null
+    }
+  ],
+  "threshold": 0.48,
+  "pooled_f1_at_threshold": 0.7432223082881487,
+  "holdout_f1_at_threshold": null,
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores from the saved experiment table, on the five development folds only. The holdout was not used. Training date and configuration were not recorded.",
+  "provenance": {
+    "round": "Seasonality R4",
+    "local_version": "V16",
+    "base_run": "classifier_gradient_boosting_20261216_112114",
+    "changes": "Adds is_peak_month.",
+    "sources": [
+      "experiments/seasonality/ (local): classification.csv, classification_folds.csv"
+    ]
+  },
+  "config": null
+}

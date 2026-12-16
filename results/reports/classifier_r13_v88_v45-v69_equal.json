@@ -1,0 +1,66 @@
+{
+  "run_name": "classifier_r13_v88_v45-v69_equal",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_f1-r4-hgb-42-min50",
+      "classifier_f1-r9-hgb-feat85"
+    ],
+    "weights": [
+      0.5,
+      0.5
+    ]
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7271157545930251,
+      "gap": null,
+      "holdout": 0.7577756833176249
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7816818492227677,
+      "gap": null,
+      "holdout": 0.8221109737125534
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7148022598870056,
+      "gap": null,
+      "holdout": 0.7350515463917526
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.38,
+  "pooled_f1_at_threshold": 0.7433660487095601,
+  "holdout_f1_at_threshold": 0.8073836276083467,
+  "kaggle": {
+    "file": "ATI_Group_10_Version88.csv",
+    "ref": 59872520,
+    "public_score": 0.80288,
+    "sha256": "9e402fdfc78b7dd5f6df1f5bd43fdf19cf9b0a7f147da55f7c2d9dbedc02026c"
+  },
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from the archived validation and holdout predictions, checked against the saved result tables. Training scores, training date and configuration were not recorded.",
+  "provenance": {
+    "round": "R13",
+    "kaggle_version": 88,
+    "changes": "Weighted mean of the probabilities of independently fitted runs. Equal weights.",
+    "sources": [
+      "outputs/others/r13-ensemble/ (local): probabilidades.csv, resultados.csv, comparacao_kaggle.csv"
+    ]
+  },
+  "config": null
+}

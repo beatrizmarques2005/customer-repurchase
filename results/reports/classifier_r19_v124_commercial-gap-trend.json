@@ -1,0 +1,81 @@
+{
+  "run_name": "classifier_r19_v124_commercial-gap-trend",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "hist_gradient_boosting",
+  "model_params": {
+    "categorical_features": "from_dtype",
+    "class_weight": "balanced",
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.026408083948468747,
+    "learning_rate": 0.03925031372259428,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 42,
+    "max_leaf_nodes": 16,
+    "min_samples_leaf": 50,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7212038912632176,
+      "gap": null,
+      "holdout": 0.7502356267672008
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7744151017955543,
+      "gap": null,
+      "holdout": 0.8201962583270175
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7089265536723164,
+      "gap": null,
+      "holdout": 0.7268041237113402
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.36,
+  "pooled_f1_at_threshold": 0.7440875397105542,
+  "holdout_f1_at_threshold": 0.7993827160493827,
+  "kaggle": {
+    "file": "ATI_Group_10_Version124.csv",
+    "ref": 59884589,
+    "public_score": 0.79716,
+    "sha256": "f9816b50f51ca0d4ede4772462755e8d236763b43e6bf470b40168fd1a1ec943"
+  },
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from the archived validation and holdout predictions, checked against the saved result tables. Training scores, training date and configuration were not recorded.",
+  "provenance": {
+    "round": "R19",
+    "kaggle_version": 124,
+    "base_run": "classifier_f1-r4-hgb-42-min50",
+    "changes": "Adds the customer repeat rate (half-life 365 days, smoothing 5) and: ticket_to_median, ticket_rank, recent_ticket_ratio, ticket_relative_mad, mean_discount, discount_delta, discounted_share, salesperson_unfamiliarity, payment_type_unfamiliarity, transport_method_unfamiliarity, recent_to_older.",
+    "sources": [
+      "experiments/r19/ (local): Holdout.csv, manifest.csv",
+      "branch experiments/customer-behaviour: experiments/r19/"
+    ]
+  },
+  "config": null
+}

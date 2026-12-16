@@ -1,0 +1,71 @@
+{
+  "run_name": "classifier_seasonal-r6_v30_peak-distance-exposure-tuned",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "gradient_boosting",
+  "model_params": {
+    "ccp_alpha": 0.0,
+    "criterion": "deprecated",
+    "init": null,
+    "learning_rate": 0.016670164095995078,
+    "loss": "log_loss",
+    "max_depth": 3,
+    "max_features": null,
+    "max_leaf_nodes": null,
+    "min_impurity_decrease": 0.0,
+    "min_samples_leaf": 113,
+    "min_samples_split": 2,
+    "min_weight_fraction_leaf": 0.0,
+    "n_estimators": 195,
+    "n_iter_no_change": null,
+    "random_state": 42,
+    "subsample": 0.6177218485123355,
+    "tol": 0.0001,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuned": true,
+  "best_params": {
+    "learning_rate": 0.016670164095995078,
+    "max_depth": 3,
+    "min_samples_leaf": 113,
+    "n_estimators": 195,
+    "subsample": 0.6177218485123355
+  },
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": 0.7516777113399715,
+      "mean_val": 0.7470502997572417,
+      "gap": 0.0046274115827298345,
+      "holdout": null
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7823501821021991,
+      "gap": null,
+      "holdout": null
+    }
+  ],
+  "threshold": 0.4737997716225711,
+  "pooled_f1_at_threshold": 0.7532713825146976,
+  "holdout_f1_at_threshold": null,
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores from the saved experiment table, on the five development folds only. The holdout was not used. Training date and configuration were not recorded.",
+  "provenance": {
+    "round": "Seasonality R6",
+    "local_version": "V30",
+    "base_run": "classifier_gradient_boosting_20261216_112114",
+    "changes": "Adds days_to_next_peak, peak_days_90d. Parameters tuned with 50 Optuna trials on the first four folds, so the mean over five folds is not fully out of sample.",
+    "sources": [
+      "experiments/seasonality/r06/ (local): classification.csv, classification_folds.csv"
+    ]
+  },
+  "config": null
+}

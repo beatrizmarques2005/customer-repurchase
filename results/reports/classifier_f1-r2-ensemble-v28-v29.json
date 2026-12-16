@@ -1,0 +1,58 @@
+{
+  "run_name": "classifier_f1-r2-ensemble-v28-v29",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "soft_voting",
+  "model_params": {
+    "members": [
+      "classifier_f1-gb-sem-clipping",
+      "classifier_f1-xgb-sem-selecao"
+    ],
+    "weights": [
+      0.5,
+      0.5
+    ]
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7396771747410262,
+      "gap": null,
+      "holdout": null
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": null,
+      "gap": null,
+      "holdout": 0.8135102672180338
+    }
+  ],
+  "threshold": 0.44,
+  "pooled_f1_at_threshold": 0.7486218302094818,
+  "holdout_f1_at_threshold": 0.7947238252267106,
+  "kaggle": {
+    "file": "ATI_Group_10_Version33.csv",
+    "ref": null,
+    "public_score": 0.7931,
+    "sha256": null
+  },
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores from results/f1_r2_ensemble.json. Values that file does not have are empty.",
+  "provenance": {
+    "round": "R2",
+    "kaggle_version": 33,
+    "sources": [
+      "results/f1_r2_ensemble.json",
+      "outputs/others/diagnostico-validacao/versoes.csv (local)"
+    ]
+  },
+  "config": null
+}

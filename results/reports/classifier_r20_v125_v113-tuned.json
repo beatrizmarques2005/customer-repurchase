@@ -1,0 +1,65 @@
+{
+  "run_name": "classifier_r20_v125_v113-tuned",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "hist_gradient_boosting",
+  "model_params": {
+    "max_iter": 102,
+    "max_leaf_nodes": 47,
+    "learning_rate": 0.045619183443392206,
+    "min_samples_leaf": 126,
+    "l2_regularization": 0.0015231433852204636,
+    "max_features": 0.43280491197505977,
+    "max_bins": 146,
+    "class_weight": null,
+    "random_state": 42
+  },
+  "tuned": true,
+  "best_params": {
+    "max_iter": 102,
+    "max_leaf_nodes": 47,
+    "learning_rate": 0.045619183443392206,
+    "min_samples_leaf": 126,
+    "l2_regularization": 0.0015231433852204636,
+    "max_features": 0.43280491197505977,
+    "max_bins": 146,
+    "class_weight": null
+  },
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": null,
+      "gap": null,
+      "holdout": null
+    }
+  ],
+  "holdout_rows": 970,
+  "tuning_metric": "pooled_f1_at_threshold",
+  "best_cv_objective": 0.7537026878771257,
+  "threshold": 0.39474151464632073,
+  "pooled_f1_at_threshold": 0.7537026878771257,
+  "holdout_f1_at_threshold": 0.7843463780183181,
+  "kaggle": {
+    "file": "ATI_Group_10_Version125.csv",
+    "ref": 59884635,
+    "public_score": 0.80582,
+    "sha256": "f88aa4aaeeb3083a22f240cf33db76ceb05b80d6033bbb3ae6cfcd4d637271cc"
+  },
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores from the saved tuning results. Only the F1 at the chosen threshold was recorded, so the F1 with the default rule is empty.",
+  "provenance": {
+    "round": "R20",
+    "kaggle_version": 125,
+    "base_run": "classifier_r17_v113_all-cycle",
+    "changes": "Features of V113, with model and threshold tuned together in 400 Optuna trials.",
+    "sources": [
+      "experiments/r20/ (local): V113.json, resultados.csv, comparacao_kaggle.csv"
+    ]
+  },
+  "config": null
+}

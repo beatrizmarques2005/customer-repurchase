@@ -107,6 +107,8 @@ The report holds the algorithm, the parameters really used, the decision thresho
 
 The `train` rows are read from the reports each time, so deleting a report also removes its row. If a Git merge leaves a conflict in this file, run `python main.py history` to rebuild it.
 
+Some earlier experiments were recovered with their **results only**: the report has `"model_status": "results_only"` and there is no `.joblib`, so `predict` cannot use them. The *Model history* page marks them as *Results only* and shows where the scores come from. Values that were not recorded are empty, and runs without a date are at the top of the CSV.
+
 `predict` alone uses the main models. To predict with a saved run instead, give the name used in `train` (without the `classifier_` / `regressor_` prefix):
 
 | Command | Writes |

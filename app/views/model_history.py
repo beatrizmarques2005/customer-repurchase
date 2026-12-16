@@ -76,6 +76,11 @@ def _number(value: object) -> float:
     return float("nan")
 
 
+def _results_only(report: dict) -> bool:
+    """Whether the run has scores but no model that the current code can use."""
+    return report.get("model_status") == "results_only"
+
+
 def _display_model_params(params: dict) -> dict:
     """Show recorded Pipeline steps as structured parameters when their repr contains literals."""
     estimator = params.get("estimator")
@@ -121,6 +126,10 @@ def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
     labels = {
         "run_name": tr("Training run", "Treino"),
         "model": tr("Algorithm", "Algoritmo"),
+        "status": st.column_config.TextColumn(
+            tr("Saved model", "Modelo guardado"),
+            help=tr("Runs with results only have no model to predict with. Select the run to see why.",
+                    "Os treinos só com resultados não têm um modelo para fazer previsões. Selecione o treino para ver o motivo.")),
         "trained_at": st.column_config.DatetimeColumn(tr("Trained at", "Data do treino"),
                                                       format=tr("DD MMM YYYY HH:mm:ss", "DD/MM/YYYY HH:mm:ss")),
         "task": tr("Task", "Tarefa"),
@@ -147,6 +156,7 @@ def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
     for file, report in reports.items():
         metrics = _metrics(report)
         rows[file] = {"run_name": report.get("run_name") or file, "model": report.get("model"),
+                      "status": tr("Results only", "Só resultados") if _results_only(report) else tr("Available", "Disponível"),
                       "trained_at": report.get("trained_at"), "task": tr(*TASK_NAMES[report["task"]])}
         for name, split, _ in scores:
             if name == "f1" and split == "holdout":
@@ -168,10 +178,24 @@ def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
     return table.index[selection.selection.rows[0]]
 
 
+def _show_status(report: dict) -> None:
+    """Explain why a run has no usable model and name the run that has the same fitted model, if any."""
+    if _results_only(report):
+        if report.get("model_status_reason") == "missing_code":
+            st.info(tr("Results only. The original model needs code that is not in this version of the project.",
+                       "Só resultados. O modelo original precisa de código que não está nesta versão do projeto."))
+        else:
+            st.info(tr("Results only. Only the results of this experiment were saved, not the model.",
+                       "Só resultados. Só estão guardados os resultados desta experiência, não o modelo."))
+    if report.get("same_model_as"):
+        st.caption(tr("Same fitted model as", "Mesmo modelo ajustado que") + f" `{report['same_model_as']}`.")
+
+
 def _show_detail(report: dict, file: str) -> None:
-    """Display the saved scores, effective parameters and configuration for one run."""
+    """Display the saved scores, effective parameters, configuration and origin of one run."""
     section(tr("Training details", "Detalhe do treino"))
     st.text(report.get("run_name") or file)
+    _show_status(report)
     metrics = _metrics(report)
     score_columns = {
         "mean_train": tr("CV train mean", "CV média de treino"),
@@ -218,6 +242,11 @@ def _show_detail(report: dict, file: str) -> None:
             show_yaml(config, key="history-config", height=420, label=tr("Training configuration", "Configuração do treino"))
         else:
             st.caption(tr("No configuration was recorded.", "Não foi registada uma configuração."))
+
+    origin = {field: report[field] for field in ("evaluation_source", "provenance", "kaggle") if report.get(field)}
+    if origin:
+        with st.expander(tr("Origin of the results", "Origem dos resultados")):
+            show_json(origin, key="history-origin", height=240, label=tr("Origin of the results", "Origem dos resultados"))
 
 
 def render() -> None:

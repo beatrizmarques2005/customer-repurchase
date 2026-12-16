@@ -1,0 +1,81 @@
+{
+  "run_name": "classifier_r15_v99_semester-trend",
+  "task": "classification",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "hist_gradient_boosting",
+  "model_params": {
+    "categorical_features": "from_dtype",
+    "class_weight": "balanced",
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 0.026408083948468747,
+    "learning_rate": 0.03925031372259428,
+    "loss": "log_loss",
+    "max_bins": 255,
+    "max_depth": null,
+    "max_features": 1.0,
+    "max_iter": 42,
+    "max_leaf_nodes": 16,
+    "min_samples_leaf": 50,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "f1",
+      "mean_train": null,
+      "mean_val": 0.7291364322308796,
+      "gap": null,
+      "holdout": 0.7582314205079962
+    },
+    {
+      "metric": "roc_auc",
+      "mean_train": null,
+      "mean_val": 0.7821669341124878,
+      "gap": null,
+      "holdout": 0.8188621626532991
+    },
+    {
+      "metric": "accuracy",
+      "mean_train": null,
+      "mean_val": 0.7152542372881355,
+      "gap": null,
+      "holdout": 0.7350515463917526
+    }
+  ],
+  "holdout_rows": 970,
+  "threshold": 0.42,
+  "pooled_f1_at_threshold": 0.7438556067588326,
+  "holdout_f1_at_threshold": 0.7891617273497037,
+  "kaggle": {
+    "file": "ATI_Group_10_Version99.csv",
+    "ref": 59873917,
+    "public_score": 0.81188,
+    "sha256": "0555d68c7c948af49061add0f8fe16a3c00e3a3433a11c7ca8af53b7a59b160c"
+  },
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores recomputed from the archived validation and holdout predictions, checked against the saved result tables. Training scores, training date and configuration were not recorded.",
+  "provenance": {
+    "round": "R15",
+    "kaggle_version": 99,
+    "base_run": "classifier_f1-r4-hgb-42-min50",
+    "changes": "Adds the purchase frequency of the last 180 days minus the previous 185 days.",
+    "sources": [
+      "outputs/others/r15-historico/ (local): Holdout.csv",
+      "branch experiments/customer-behaviour: experiments/r15/"
+    ]
+  },
+  "config": null
+}

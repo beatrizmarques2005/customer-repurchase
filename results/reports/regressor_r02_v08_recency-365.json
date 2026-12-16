@@ -1,0 +1,70 @@
+{
+  "run_name": "regressor_r02_v08_recency-365",
+  "task": "regression",
+  "final": false,
+  "trained_at": null,
+  "commit": null,
+  "uncommitted_code_changes": null,
+  "model": "hist_gradient_boosting",
+  "model_params": {
+    "categorical_features": "from_dtype",
+    "early_stopping": "auto",
+    "interaction_cst": null,
+    "l2_regularization": 10,
+    "learning_rate": 0.03,
+    "loss": "squared_error",
+    "max_bins": 255,
+    "max_depth": 2,
+    "max_features": 0.59,
+    "max_iter": 150,
+    "max_leaf_nodes": 4,
+    "min_samples_leaf": 80,
+    "monotonic_cst": null,
+    "n_iter_no_change": 10,
+    "quantile": null,
+    "random_state": 42,
+    "scoring": "loss",
+    "tol": 1e-07,
+    "validation_fraction": 0.1,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "tuned": false,
+  "best_params": {},
+  "cv": [
+    {
+      "metric": "mean_absolute_error",
+      "mean_train": null,
+      "mean_val": 1320.9621525581533,
+      "gap": null,
+      "holdout": null
+    },
+    {
+      "metric": "root_mean_squared_error",
+      "mean_train": null,
+      "mean_val": 2059.1894700709686,
+      "gap": null,
+      "holdout": null
+    },
+    {
+      "metric": "r2",
+      "mean_train": 0.41113982508568536,
+      "mean_val": 0.3050387820743162,
+      "gap": 0.10610104301136922,
+      "holdout": null
+    }
+  ],
+  "model_status": "results_only",
+  "model_status_reason": "not_saved",
+  "evaluation_source": "Scores from the saved experiment table, on the five development folds only. The holdout was not used. Training date and configuration were not recorded.",
+  "provenance": {
+    "round": "Regression R2",
+    "local_version": "V08",
+    "base_run": "regressor_hist_gradient_boosting_20261216_103851",
+    "changes": "Training rows weighted by recency, half-life 365 days.",
+    "sources": [
+      "experiments/regression/r02/ (local): summary.csv, folds.csv"
+    ]
+  },
+  "config": null
+}
