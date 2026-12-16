@@ -253,8 +253,8 @@ def _scaler(name: str) -> StandardScaler | RobustScaler | None:
     return None if scalers[name] is None else scalers[name]()
 
 
-def _encoder(options: dict) -> OneHotEncoder | OrdinalEncoder | TargetEncoder:
-    """The ``preprocessing.encoder``; unseen categories never raise."""
+def _encoder(options: dict, seed: int | None = None) -> OneHotEncoder | OrdinalEncoder | TargetEncoder:
+    """The ``preprocessing.encoder``; unseen categories never raise. ``seed`` fixes the target encoder's folds."""
     name = options["encoder"]
     if name == "onehot":
         return OneHotEncoder(handle_unknown="infrequent_if_exist", min_frequency=options["onehot_min_frequency"],
@@ -262,7 +262,7 @@ def _encoder(options: dict) -> OneHotEncoder | OrdinalEncoder | TargetEncoder:
     if name == "ordinal":
         return OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
     if name == "target":
-        return TargetEncoder(target_type="auto")
+        return TargetEncoder(target_type="auto", random_state=seed)
     raise ValueError("preprocessing.encoder must be onehot, ordinal or target")
 
 
@@ -287,7 +287,7 @@ def make_preprocessor(config: dict) -> ColumnTransformer:
     categorical_steps = [("impute", SimpleImputer(strategy="constant", fill_value=options["categorical_imputer"]))]
     if options["encoder"] != "onehot" and options.get("rare_min_frequency"):
         categorical_steps.append(("rare", RareCategoryGrouper(min_frequency=options["rare_min_frequency"])))
-    categorical_steps.append(("encode", _encoder(options)))
+    categorical_steps.append(("encode", _encoder(options, config.get("seed"))))
     blocks = []
     if log_columns:
         blocks.append(("numeric_log", Pipeline(_numeric_steps(options, log=True)), log_columns))
