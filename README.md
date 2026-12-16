@@ -131,7 +131,7 @@ A saved run is predicted with the config and threshold stored in its report, so 
 | `06_explainability` | SHAP for both models, `month` ablation and business discussion |
 | `07_pipeline_cache` | Time saved by the pipeline cache, with the same results |
 
-Notebooks 03 and 04 save the models used by 05 and 06.
+Notebooks 05 and 06 use the main models in `models/`. Notebooks 03 and 04 replace them only with `FINAL = True`; by default they save a separate run.
 
 The classification pipeline selects the decision threshold after fixing the model parameters. We also tested [joint tuning](https://github.com/beatrizmarques2005/customer-repurchase/tree/experiments/threshold-tuning), but it did not consistently improve holdout F1. [Section 4.1 of the classification notebook](notebooks/03_classification_pipeline.ipynb#4_1) compares the two approaches.
 
