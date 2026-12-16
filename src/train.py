@@ -7,6 +7,7 @@ from pathlib import Path
 import joblib
 import pandas as pd
 
+from src.cache import open_cache
 from src.data import path, purchases
 from src.evaluate import best_threshold, evaluate, holdout_scores, holdout_split, ordered, splitter
 from src.features import make_features
@@ -45,6 +46,7 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
     Only with ``final`` it also replaces the main models used by ``predict`` and the app
     (``classifier.joblib``, ``regressor.joblib``, ``threshold.json``), ``results/<task>_cv.csv`` and
     ``results/run_report.json``. An existing run name is an error, checked before any training.
+    With ``cache.enabled`` every stage reuses the steps before the model already fitted on the same rows.
     """
     tasks = ["classification", "regression"] if selected == "all" else [selected]
     models_dir = path(config, root, "models_dir")
@@ -58,6 +60,7 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
     if taken:
         raise FileExistsError(f"Run name already used: {', '.join(taken)}. Choose another --name.")
 
+    memory = open_cache(config, root)
     frame = clean_training_rows(purchases(config, root, "train"), config)
     models_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
@@ -71,8 +74,8 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
 
         best = {}
         if do_tune:
-            best, objective = tune(config, task, x_dev, y_dev, dates_dev)
-        pipeline = make_pipeline(config, task).set_params(**best)
+            best, objective = tune(config, task, x_dev, y_dev, dates_dev, memory)
+        pipeline = make_pipeline(config, task).set_params(**best, memory=memory)
         cv_table = evaluate(pipeline, x_dev, y_dev, config, task, dates_dev)
 
         threshold = None
@@ -89,6 +92,7 @@ def run_train(config: dict, root: Path, selected: str, do_tune: bool, name: str 
                 print(f"holdout F1 at threshold {threshold}: {holdout['f1_at_threshold']:.4f}")
 
         pipeline.fit(x, y)
+        pipeline.set_params(memory=None)   # the saved model must not point to a cache folder of this computer
 
         summary = {"rows": len(x), "dev_rows": int(dev.sum()), "holdout_rows": int(hold.sum()),
                    "tuned": do_tune, "best_params": best, "cv": cv_table.to_dict(orient="records"),

@@ -1,17 +1,21 @@
 """Optuna search over configured pipeline parameters."""
 import optuna
 import pandas as pd
+from joblib import Memory
 from sklearn.model_selection import cross_val_score
 
 from src.evaluate import splitter
 from src.models import make_pipeline
 
 
-def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series, dates: pd.Series) -> tuple[dict, float]:
+def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series, dates: pd.Series,
+         memory: Memory | None = None) -> tuple[dict, float]:
     """Search ``tuning.search_spaces.<task>.<model>`` with Optuna and return the best params and CV score.
 
     ``<model>`` is the one set in ``config[task].model``. Each trial is scored by the mean CV value
     of ``cv.<task>.selection_metric``, with the same splitter as ``evaluate``.
+    With ``memory`` (see ``cache.open_cache``) a step before the model is refitted only when its fold data
+    or parameters change.
     """
     model = config[task]["model"]
     search_space = config["tuning"]["search_spaces"][task].get(model)
@@ -33,7 +37,7 @@ def tune(config: dict, task: str, x: pd.DataFrame, y: pd.Series, dates: pd.Serie
                 params[key] = trial.suggest_categorical(key, space["choices"])
             else:
                 raise ValueError(f"Unknown search space type: {kind}")
-        pipeline = make_pipeline(config, task).set_params(**params)
+        pipeline = make_pipeline(config, task).set_params(**params, memory=memory)
         return cross_val_score(pipeline, x, y, cv=splits, scoring=scoring,
                                error_score="raise", n_jobs=1).mean()
 

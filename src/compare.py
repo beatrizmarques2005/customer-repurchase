@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.cache import open_cache
 from src.data import purchases
 from src.evaluate import evaluate
 from src.models import make_pipeline
@@ -23,7 +24,9 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
     Everything uses the development rows only (the holdout stays untouched) and the same temporal
     splits, so the scores are comparable. Adds its rows, all with ``run_name`` ``compare_<date>_<time>``,
     to ``results/<task>_model_comparison.csv`` without removing earlier ones.
+    With ``cache.enabled`` the models share the fitted preprocessing and feature selection of each fold.
     """
+    memory = open_cache(config, root)
     frame = clean_training_rows(purchases(config, root, "train"), config)
     run = f"compare_{datetime.now():%Y%m%d_%H%M%S}"
     top_k = top_k or config["tuning"].get("top_k", 3)
@@ -46,8 +49,9 @@ def run_compare(config: dict, root: Path, selected: str, top_k: int | None) -> N
                 start = time.time()
                 best = {}
                 if tuned:
-                    best, _ = tune(cfg, task, x_dev, y_dev, dates_dev)
-                table = evaluate(make_pipeline(cfg, task).set_params(**best), x_dev, y_dev, cfg, task, dates_dev)
+                    best, _ = tune(cfg, task, x_dev, y_dev, dates_dev, memory)
+                pipeline = make_pipeline(cfg, task).set_params(**best, memory=memory)
+                table = evaluate(pipeline, x_dev, y_dev, cfg, task, dates_dev)
                 row = {"run_name": run, "model": name, "stage": stage}
                 row.update(table.set_index("metric")["mean_val"].to_dict())
                 row.update({f"{m}_train": v for m, v in table.set_index("metric")["mean_train"].items()})
