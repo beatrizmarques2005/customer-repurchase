@@ -112,7 +112,11 @@ def _display_model_params(params: dict) -> dict:
 
 def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
     """Render the sortable overview and return the file key of the selected run."""
-    scores = [(MAIN_METRICS[task][0], "mean_val", "CV") for task in tasks]
+    # The gap is train − validation (errors: validation − train), so a larger gap means more overfitting.
+    scores = [(MAIN_METRICS[task][0], split, label) for task in tasks
+              for split, label in (("mean_val", "CV"), ("gap", tr("CV gap train − val", "CV gap treino − val")))]
+    # R² is scale-free, so its gap compares regression runs fairly even when their MAE scales differ.
+    scores += [("r2", "gap", tr("CV gap train − val", "CV gap treino − val")) for task in tasks if task == "regression"]
     scores += [(name, "holdout", "Holdout") for task in tasks for name in MAIN_METRICS[task]]
     labels = {
         "run_name": tr("Training run", "Treino"),
@@ -122,7 +126,12 @@ def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
         "task": tr("Task", "Tarefa"),
     }
     for name, split, label in scores:
-        labels[f"{split}_{name}"] = st.column_config.NumberColumn(f"{_metric_name(name)} ({label})", format="%.4f")
+        help_text = tr("Mean train score minus mean validation score across the CV folds (for errors, validation minus "
+                       "train). The larger it is, the more the model overfits. Click the header to sort.",
+                       "Média de treino menos média de validação nos folds de CV (nos erros, validação menos treino). "
+                       "Quanto maior, mais overfitting. Clique no cabeçalho para ordenar.") if split == "gap" else None
+        labels[f"{split}_{name}"] = st.column_config.NumberColumn(f"{_metric_name(name)} ({label})", format="%.4f",
+                                                                  help=help_text)
 
     rows = {}
     for file, report in reports.items():

@@ -11,6 +11,12 @@ paths:
 
 seed: 42
 
+# Reuse the fitted steps before the model across trials, folds and commands (train and compare).
+# The results are the same with and without it (notebook 07); the folder can be deleted at any time.
+cache:
+  enabled: True
+  dir: .cache/pipeline   # ignored by Git
+
 columns:
   id: ID
   customer_id: customer_id

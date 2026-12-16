@@ -3,6 +3,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import crossfilter as xf
 import data_access as da
 from i18n import date, tr
 from theme import C, section, style
@@ -31,30 +32,35 @@ def _tiles(items: list, per_row: int = 3) -> None:
             column.metric(label, value, help=help_text, border=True)
 
 
-def _timeline(history: pd.DataFrame, opened: pd.DataFrame) -> None:
+def _timeline(history: pd.DataFrame, opened: pd.DataFrame, page: str) -> None:
     c = C()
     fig = go.Figure()
+    lookup = []
     groups = [(history[history["repeat_purchase_90d"] == 1], tr("Came back within 90 days", "Voltou em 90 dias"), c["pos"], "circle"),
               (history[history["repeat_purchase_90d"] == 0], tr("Did not come back", "Não voltou"), c["neg"], "circle")]
     for part, name, colour, symbol in groups:
         if len(part):
             fig.add_trace(go.Scatter(x=part["purchase_date"], y=part["Total a Pagar"], mode="markers", name=name,
-                                     marker=dict(size=9, color=colour, symbol=symbol, line=dict(color=c["bg"], width=1.5)),
+                                     marker=dict(size=9, color=colour, symbol=symbol, line=dict(color=c["bg"], width=1.5),
+                                                 opacity=xf.opacity(list(part["purchase_date"]), page, "purchase")),
                                      hovertemplate="%{x|%d/%m/%Y}<br>€%{y:,.0f}<extra>" + name + "</extra>"))
+            lookup.append(list(part["purchase_date"]))
     if len(opened):
         name = tr("Open purchase (forecast)", "Compra em aberto (previsão)")
         fig.add_trace(go.Scatter(x=opened["purchase_date"], y=opened["Total a Pagar"], mode="markers", name=name,
-                                 marker=dict(size=11, color="rgba(0,0,0,0)", symbol="diamond", line=dict(color=c["ink"], width=2)),
+                                 marker=dict(size=11, color="rgba(0,0,0,0)", symbol="diamond", line=dict(color=c["ink"], width=2),
+                                             opacity=xf.opacity(list(opened["purchase_date"]), page, "purchase")),
                                  customdata=opened["probability"],
                                  hovertemplate="%{x|%d/%m/%Y}<br>€%{y:,.0f}<br>" + tr("return probability", "probabilidade de voltar")
                                                + " %{customdata:.0%}<extra>" + name + "</extra>"))
+        lookup.append(list(opened["purchase_date"]))
     style(fig, height=370, title=tr("Purchases over time", "Compras ao longo do tempo"))
     fig.update_layout(**LEGEND_BELOW)
     fig.update_yaxes(tickprefix="€", tickformat="~s", rangemode="tozero")
-    st.plotly_chart(fig, theme=None, config=CHART)
+    xf.chart(fig, page, "purchase", lookup, name="timeline")
 
 
-def _rhythm(history: pd.DataFrame) -> None:
+def _rhythm(history: pd.DataFrame, page: str) -> None:
     c = C()
     gaps = history["purchase_date"].diff().dt.days.dropna()
     if gaps.empty:
@@ -62,20 +68,22 @@ def _rhythm(history: pd.DataFrame) -> None:
         return
     dates = history["purchase_date"].iloc[1:].loc[gaps.index]
     hover = "%{x|%d/%m/%Y}<br>%{y} " + tr("days since the previous purchase", "dias desde a compra anterior") + "<extra></extra>"
+    fade = xf.opacity(list(dates), page, "purchase")
     if len(gaps) > 40:   # too many purchases for bars to stay visible
-        fig = go.Figure(go.Scatter(x=dates, y=gaps, mode="markers", marker=dict(size=6, color=c["pos"]), hovertemplate=hover))
+        fig = go.Figure(go.Scatter(x=dates, y=gaps, mode="markers", marker=dict(size=6, color=c["pos"], opacity=fade),
+                                   hovertemplate=hover))
     else:
-        fig = go.Figure(go.Bar(x=dates, y=gaps, marker=dict(color=c["pos"], cornerradius=3), hovertemplate=hover))
+        fig = go.Figure(go.Bar(x=dates, y=gaps, marker=dict(color=c["pos"], cornerradius=3, opacity=fade), hovertemplate=hover))
     fig.add_hline(y=90, line=dict(color=c["ink"], width=1, dash="dot"),
                   annotation=dict(text=tr("90 days", "90 dias"), font=dict(size=11, color=c["ink"])), annotation_position="top left")
     fig.add_hline(y=gaps.median(), line=dict(color=c["muted"], width=1),
                   annotation=dict(text=tr(f"usual gap {gaps.median():.0f} d", f"intervalo habitual {gaps.median():.0f} d"),
                                   font=dict(size=11, color=c["muted"])), annotation_position="bottom left")
     style(fig, height=340, title=tr("Days between purchases", "Dias entre compras"))
-    st.plotly_chart(fig, theme=None, config=CHART)
+    xf.chart(fig, page, "purchase", [list(dates)], name="rhythm")
 
 
-def _model_view(customer: int, opened: pd.DataFrame) -> None:
+def _model_view(customer: int, opened: pd.DataFrame, page: str) -> None:
     """Holdout purchases (known outcome, honest forecast) and open purchases (forecast only)."""
     c = C()
     hold = da.holdout()["classification"]
@@ -84,24 +92,29 @@ def _model_view(customer: int, opened: pd.DataFrame) -> None:
         st.caption(tr("No recent purchases to compare the model with.", "Sem compras recentes para comparar com o modelo."))
         return
     fig = go.Figure()
+    lookup = []
     for value, name, colour in [(1, tr("Holdout · came back", "Holdout · voltou"), c["pos"]),
                                 (0, tr("Holdout · did not come back", "Holdout · não voltou"), c["neg"])]:
         part = hold[hold["y"] == value]
         if len(part):
             fig.add_trace(go.Scatter(x=part["purchase_date"], y=part["probability"], mode="markers", name=name,
-                                     marker=dict(size=10, color=colour, line=dict(color=c["bg"], width=1.5)),
+                                     marker=dict(size=10, color=colour, line=dict(color=c["bg"], width=1.5),
+                                                 opacity=xf.opacity(list(part["purchase_date"]), page, "purchase")),
                                      hovertemplate="%{x|%d/%m/%Y}<br>%{y:.0%}<extra>" + name + "</extra>"))
+            lookup.append(list(part["purchase_date"]))
     if len(opened):
         name = tr("Open purchase", "Compra em aberto")
         fig.add_trace(go.Scatter(x=opened["purchase_date"], y=opened["probability"], mode="markers", name=name,
-                                 marker=dict(size=11, color="rgba(0,0,0,0)", symbol="diamond", line=dict(color=c["ink"], width=2)),
+                                 marker=dict(size=11, color="rgba(0,0,0,0)", symbol="diamond", line=dict(color=c["ink"], width=2),
+                                             opacity=xf.opacity(list(opened["purchase_date"]), page, "purchase")),
                                  hovertemplate="%{x|%d/%m/%Y}<br>%{y:.0%}<extra>" + name + "</extra>"))
+        lookup.append(list(opened["purchase_date"]))
     fig.add_hline(y=da.threshold(), line=dict(color=c["ink"], width=1, dash="dot"),
                   annotation=dict(text=tr("threshold", "limiar"), font=dict(size=11, color=c["ink"])), annotation_position="top left")
     style(fig, height=370, title=tr("Model forecast vs what happened", "Previsão do modelo vs o que aconteceu"))
     fig.update_layout(**LEGEND_BELOW)
     fig.update_yaxes(tickformat=".0%", range=[0, 1.02])
-    st.plotly_chart(fig, theme=None, config=CHART)
+    xf.chart(fig, page, "purchase", lookup, name="model")
     st.caption(tr("Holdout purchases were forecast by a model that never saw them; their colour is the real outcome. "
                   "Diamonds are open purchases whose outcome is not known yet.",
                   "As compras do holdout foram previstas por um modelo que nunca as viu; a cor é o desfecho real. "
@@ -151,13 +164,26 @@ def render() -> None:
     if history.empty and opened.empty:
         st.info(tr("This customer has no purchases in the data.", "Este cliente não tem compras nos dados."))
         return
+    page = f"customer_{customer}"   # each customer starts without a selection
+    xf.chips(page, {"purchase": tr("Purchase", "Compra")}, {"purchase": date})
+    chosen = xf.selected(page, "purchase")
+    if chosen:
+        picked = history[history["purchase_date"].isin(chosen)]
+        if len(picked):
+            row = picked.iloc[-1]
+            came_back = tr("came back within 90 days", "voltou em 90 dias") if row["repeat_purchase_90d"] == 1 \
+                else tr("did not come back within 90 days", "não voltou em 90 dias")
+            st.caption(f"{date(row['purchase_date'])} · {eur(row['Total a Pagar'])} · {row['salesperson']} · "
+                       f"{row['payment_type']} · {came_back}")
     left, right = st.columns(2)
     with left:
-        _timeline(history, opened)
+        _timeline(history, opened, page)
     with right:
-        _rhythm(history)
-    _model_view(customer, opened)
+        _rhythm(history, page)
+    _model_view(customer, opened, page)
 
+    if chosen and opened["purchase_date"].isin(chosen).any():
+        opened = opened[opened["purchase_date"].isin(chosen)]
     if len(opened):
         section(tr("Open purchases", "Compras em aberto"))
         st.dataframe(opened, hide_index=True, column_order=["purchase_date", "Total a Pagar", "probability", "expected_spend", "action"],
