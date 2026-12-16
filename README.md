@@ -62,6 +62,10 @@ The spend is predicted only for purchases the classifier says will return (0 oth
 >
 > ⚠️ **AI disclaimer:** the app was developed with the help of generative AI tools. Its predictions, explanations and recommended actions come from machine-learning models trained on historical data: they are estimates that can be wrong and should support, not replace, the commercial team's judgment.
 
+### Cache
+
+`train` and `compare` keep the fitted preprocessing and feature selection of each fold in `.cache/pipeline/`, so they are computed once and reused by the next trials, stages and commands. The results are the same, only faster (notebook 07). Editing any file in `src/` starts a new cache. The `seconds` of a run depend on what was already cached, so compare times only with the cache off. Set `cache.enabled: False` in `config.yaml` to turn it off, and delete the folder after changing the library versions.
+
 ### Saving and comparing runs
 
 Every `train` saves its model and a report with the same name, without touching the main models:
@@ -93,6 +97,7 @@ A saved run is predicted with the config and threshold stored in its report, so 
 | `04_regression_pipeline` | Regression training step by step, target transformation, coherence with the classifier |
 | `05_prediction_and_client` | Test predictions, client and a check against the terminal pipeline |
 | `06_explainability` | SHAP for both models, `month` ablation and business discussion |
+| `07_pipeline_cache` | Time saved by the pipeline cache, with the same results |
 
 Notebooks 03 and 04 save the models used by 05 and 06.
 
@@ -103,7 +108,7 @@ customer-repurchase/
 ├── data/                  # train.csv, test.csv, clientes.csv, sample_submission.csv
 ├── app/                   # Streamlit app (app.py, theme, i18n, report PDF, views/ for the six pages)
 ├── examples/purchase.json # client input example
-├── notebooks/             # 01-06
+├── notebooks/             # 01-07
 ├── outputs/               # submission.csv (Kaggle) and regression_predictions.csv
 ├── results/               # CV tables, model comparisons, SHAP outputs, run reports (reports/)
 ├── src/
@@ -115,6 +120,7 @@ customer-repurchase/
 │   ├── missing_values.py  # missing-mechanism diagnostics
 │   ├── models.py          # models, feature selection, pipeline
 │   ├── evaluate.py        # temporal CV, holdout, threshold
+│   ├── cache.py           # persistent cache of the steps before the model
 │   ├── tuning.py          # Optuna
 │   ├── compare.py
 │   ├── train.py

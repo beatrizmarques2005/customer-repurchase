@@ -4,6 +4,7 @@ from pathlib import Path
 
 import yaml
 
+import src.cache  # noqa: F401  first: it reads the code version before the other modules are loaded
 from src.client import run_client
 from src.explain import run_explain
 from src.predict import run_predict
