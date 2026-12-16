@@ -6,7 +6,7 @@ Given a customer's purchase, we predict whether they buy again within 90 days ([
 
 ## ⚙️ Setup
 
-Requires Python 3.11 or later (tested with 3.13).
+Requires Python 3.12 or later (tested with 3.13).
 
 **macOS / Linux**
 
