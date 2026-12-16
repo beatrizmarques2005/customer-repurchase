@@ -111,7 +111,7 @@ def _display_model_params(params: dict) -> dict:
 
 
 def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
-    """Render the sortable overview and return the file key of the selected run."""
+    """Show sortable runs with separate default and optimised holdout F1 scores."""
     # The gap is train − validation (errors: validation − train), so a larger gap means more overfitting.
     scores = [(MAIN_METRICS[task][0], split, label) for task in tasks
               for split, label in (("mean_val", "CV"), ("gap", tr("CV gap train − val", "CV gap treino − val")))]
@@ -133,12 +133,24 @@ def _run_table(reports: dict[str, dict], tasks: list[str]) -> str:
         labels[f"{split}_{name}"] = st.column_config.NumberColumn(f"{_metric_name(name)} ({label})", format="%.4f",
                                                                   help=help_text)
 
+    if "classification" in tasks:
+        labels["holdout_f1"] = st.column_config.NumberColumn(
+            tr("F1 (Holdout, default)", "F1 (Holdout, padrão)"), format="%.5f",
+            help=tr("Uses the classifier's default decision rule.",
+                    "Usa a regra de decisão padrão do classificador."))
+        labels["holdout_f1_at_threshold"] = st.column_config.NumberColumn(
+            tr("F1 (Holdout, optimised threshold)", "F1 (Holdout, limiar otimizado)"), format="%.5f",
+            help=tr("Uses the threshold chosen on validation data. Select the run to see its threshold.",
+                    "Usa o limiar escolhido na validação. Selecione o treino para consultar o limiar."))
+
     rows = {}
     for file, report in reports.items():
         metrics = _metrics(report)
         rows[file] = {"run_name": report.get("run_name") or file, "model": report.get("model"),
                       "trained_at": report.get("trained_at"), "task": tr(*TASK_NAMES[report["task"]])}
         for name, split, _ in scores:
+            if name == "f1" and split == "holdout":
+                rows[file]["holdout_f1_at_threshold"] = _number(report.get("holdout_f1_at_threshold"))
             rows[file][f"{split}_{name}"] = _number(metrics.get(name, {}).get(split))
 
     table = pd.DataFrame.from_dict(rows, orient="index")
@@ -185,7 +197,7 @@ def _show_detail(report: dict, file: str) -> None:
             left, right = st.columns(2)
             left.metric(tr("Decision threshold", "Limiar de decisão"), f"{threshold:.4g}" if isfinite(threshold) else MISSING)
             right.metric(tr("Holdout F1 at this threshold", "F1 no holdout com este limiar"),
-                         f"{f1:.4f}" if isfinite(f1) else MISSING)
+                         f"{f1:.5f}" if isfinite(f1) else MISSING)
 
     with st.expander(tr("Effective model parameters", "Parâmetros usados pelo modelo"), expanded=True):
         params = report.get("model_params")
