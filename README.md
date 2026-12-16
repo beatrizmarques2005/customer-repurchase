@@ -69,7 +69,7 @@ The spend is predicted only for purchases the classifier says will return (0 oth
 
 ### Customer history features
 
-`src/history.py` can add 18 features that compare each purchase with the customer's earlier ones in `train.csv`. They are **off by default** and the main models do not use them.
+`src/history.py` can add 18 features that compare each purchase with the customer's earlier ones in `train.csv`. The main classifier uses one of them, `customer_repeat_rate` (the *Return* group). The other 17 are **off by default**, and the main regressor uses none.
 
 | Group | What the features describe |
 |---|---|
@@ -79,7 +79,7 @@ The spend is predicted only for purchases the classifier says will return (0 oth
 | Discount | This discount against the customer's usual discount |
 | Habits | How unusual the salesperson, payment type and transport method are for the customer |
 
-To try them, set `customer_history.tasks` in `config.yaml` to `[classification]`, `[regression]` or both, and run `train`. The list of features and their options are in the same section.
+To try the others, uncomment them in `customer_history.features` in `config.yaml`, set `customer_history.tasks` to `[classification]`, `[regression]` or both, and run `train`. The list of features and their options are in the same section.
 
 - **No leakage:** a purchase only sees purchases from earlier dates, up to the last date of the training fold, and an earlier purchase counts as a return or not only after its 90 days have passed. Test rows never see each other. This needs `cv.strategy: time`; any other strategy is an error.
 - **Test set:** the history stops at the end of `train.csv`, so it does not include the purchases a customer made after that.
