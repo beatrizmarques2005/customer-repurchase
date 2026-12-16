@@ -164,6 +164,8 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     """Unfitted pipeline for ``config[task].model``.
 
     missing -> outliers (optional) -> prep -> select (optional) -> scale (``<task>.scale``) -> model.
+    The first two steps get only the config sections they read: with the whole config, changing the model
+    or the number of trials would make the cache refit them.
     """
     spec = config[task]
     registry = CLASSIFIERS if task == "classification" else REGRESSORS
@@ -171,9 +173,9 @@ def make_pipeline(config: dict, task: str) -> Pipeline:
     params = dict(spec["params"].get(name, {}))
     if name in STOCHASTIC:
         params.setdefault("random_state", config["seed"])
-    steps = [("missing", make_missing_handler(config))]
+    steps = [("missing", make_missing_handler({key: config.get(key) for key in ("missing_values", "seed")}))]
     if (config.get("outliers") or {}).get("enabled", False):
-        steps.append(("outliers", OutlierClipper(config)))
+        steps.append(("outliers", OutlierClipper({"outliers": config["outliers"]})))
     steps.append(("prep", make_preprocessor(config)))
     sel_cfg = spec.get("selection") or {}
     if sel_cfg.get("enabled", False):
