@@ -34,7 +34,7 @@
     "holdout_f1_at_threshold": 0.7878787878787878
   },
   "regression": {
-    "run_name": "regressor_hist_gradient_boosting_20261216_112114",
+    "run_name": "regressor_hgb_v15_depth1",
     "rows": 3425,
     "dev_rows": 2785,
     "holdout_rows": 514,
@@ -43,26 +43,26 @@
     "cv": [
       {
         "metric": "mean_absolute_error",
-        "mean_train": 983.2712152312494,
-        "mean_val": 1272.434926618722,
-        "gap": 289.16371138747274,
-        "holdout": 1174.0038454849932
+        "mean_train": 976.7072389352852,
+        "mean_val": 1240.2467356401212,
+        "gap": 263.539496704836,
+        "holdout": 1191.9611058665362
       },
       {
         "metric": "root_mean_squared_error",
-        "mean_train": 1492.0460921151753,
-        "mean_val": 1994.290010190675,
-        "gap": 502.2439180754998,
-        "holdout": 2201.689074620626
+        "mean_train": 1479.3664364628326,
+        "mean_val": 1942.9622133889739,
+        "gap": 463.5957769261413,
+        "holdout": 2317.238234004266
       },
       {
         "metric": "r2",
-        "mean_train": 0.41531420363644367,
-        "mean_val": 0.34276433463374084,
-        "gap": 0.07254986900270283,
-        "holdout": 0.5089869172026825
+        "mean_train": 0.4305520757551731,
+        "mean_val": 0.3743458306860018,
+        "gap": 0.05620624506917132,
+        "holdout": 0.45609573980578744
       }
     ],
-    "seconds": 4
+    "seconds": 40
   }
 }
