@@ -44,13 +44,14 @@ Every choice (paths, cleaning rules, features, preprocessing, CV, models, search
 
 | Command | What it does |
 |---|---|
-| `python main.py compare --task all` | Cross-validates every candidate model, tunes the best `tuning.top_k` and adds its rows to `results/<task>_model_comparison.csv`, the history where every `train` run also adds a row (slow; used to choose `<task>.model`) |
+| `python main.py compare --task all` | Cross-validates every candidate model, tunes the best `tuning.top_k` and adds its rows to `results/<task>_model_comparison.csv`, the history of every `train` and `compare` run (slow; used to choose `<task>.model`) |
 | `python main.py train --task all --final` | Trains the classifier and the regressor (returning customers only) and makes them the main models in `models/`, used by `predict`, `client`, `explain` and the app |
 | `python main.py train --task all --final --tune` | Same, with Optuna tuning before the final fit |
 | `python main.py predict` | Writes `outputs/submission.csv` (Kaggle) and `outputs/regression_predictions.csv` (predicted returners) |
 | `python main.py client --input examples/purchase.json` | Scores one purchase: repeat probability, decision and expected 90-day spend |
 | `python main.py client customer_id=258332 purchase_date=2025-03-01 "Total Bruto=300" "Total Liquido=280" "Total a Pagar=344"` | Returning customer: the purchase history is rebuilt from `train.csv` |
 | `python main.py client customer_id=999999 purchase_date=2025-03-01 "Total Bruto=300"` | New customer (first purchase) |
+| `python main.py history` | Rebuilds `results/<task>_model_comparison.csv` from the saved reports, without training |
 | `python main.py explain` | SHAP plots and importances of both models in `results/explain/` |
 | `streamlit run app/app.py` | Runs the app locally (needs the trained models) |
 
@@ -76,6 +77,17 @@ Every `train` saves its model and a report with the same name, without touching 
 | `python main.py train --task classification --name xgboost-tuned` | `models/classifier_xgboost-tuned.joblib` and `results/reports/classifier_xgboost-tuned.json` |
 
 The report holds the algorithm, the parameters really used, the decision threshold, the CV and holdout scores, the commit and the whole `config.yaml`. Names use only letters, digits, `-` and `_`, and an existing name is an error. Only `--final` replaces the main models (it can be combined with `--name`).
+
+`results/<task>_model_comparison.csv` has one row per run, with the same scores as the *Model history* page of the app. Each metric has four columns:
+
+| Column | Meaning |
+|---|---|
+| `r2` | Mean validation score across the CV folds |
+| `r2_train` | Mean train score across the CV folds |
+| `r2_gap` | Train minus validation (for errors, validation minus train): the larger it is, the more the model overfits |
+| `r2_holdout` | Score on the holdout (empty for `compare` runs, which never use it) |
+
+The `train` rows are read from the reports each time, so deleting a report also removes its row. If a Git merge leaves a conflict in this file, run `python main.py history` to rebuild it.
 
 `predict` alone uses the main models. To predict with a saved run instead, give the name used in `train` (without the `classifier_` / `regressor_` prefix):
 
@@ -124,7 +136,7 @@ customer-repurchase/
 │   ├── tuning.py          # Optuna
 │   ├── compare.py
 │   ├── train.py
-│   ├── results.py         # run names and run reports
+│   ├── results.py         # run names, run reports and the comparison of all runs
 │   ├── predict.py
 │   ├── client.py
 │   └── explain.py
