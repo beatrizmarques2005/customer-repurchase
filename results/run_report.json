@@ -1,86 +1,68 @@
 {
   "classification": {
-    "run_name": "classifier_gradient_boosting_20261214_191513",
+    "run_name": "classifier_gradient_boosting_20261216_112114",
     "rows": 6469,
     "dev_rows": 5311,
     "holdout_rows": 970,
-    "tuned": true,
-    "best_params": {
-      "model__n_estimators": 89,
-      "model__learning_rate": 0.01866087260983082,
-      "model__max_depth": 2,
-      "model__min_samples_leaf": 10,
-      "model__subsample": 0.6049206293088825
-    },
+    "tuned": false,
+    "best_params": {},
     "cv": [
       {
         "metric": "f1",
-        "mean_train": 0.7348161550221695,
-        "mean_val": 0.7449227930262061,
-        "gap": -0.010106638004036661,
-        "holdout": 0.7628494138863842
+        "mean_train": 0.7369499691040471,
+        "mean_val": 0.7372961292165238,
+        "gap": -0.0003461601124766789,
+        "holdout": 0.7641255605381166
       },
       {
         "metric": "roc_auc",
-        "mean_train": 0.787314236972583,
-        "mean_val": 0.7768767918906027,
-        "gap": 0.010437445081980301,
-        "holdout": 0.8126415537560776
+        "mean_train": 0.7864016321487017,
+        "mean_val": 0.7760333633121508,
+        "gap": 0.010368268836550953,
+        "holdout": 0.8115711746690246
       },
       {
         "metric": "accuracy",
-        "mean_train": 0.712725027363518,
-        "mean_val": 0.7134463276836158,
-        "gap": -0.0007213003200978729,
+        "mean_train": 0.7137421724226163,
+        "mean_val": 0.704406779661017,
+        "gap": 0.009335392761599337,
         "holdout": 0.7288659793814433
       }
     ],
-    "seconds": 856,
-    "threshold": 0.5,
-    "holdout_f1_at_threshold": 0.7628494138863842,
-    "tuning_metric": "f1",
-    "best_cv_objective": 0.7449227930262061
+    "seconds": 9,
+    "threshold": 0.44,
+    "holdout_f1_at_threshold": 0.7878787878787878
   },
   "regression": {
-    "run_name": "regressor_hist_gradient_boosting_20261214_191513",
+    "run_name": "regressor_hist_gradient_boosting_20261216_112114",
     "rows": 3425,
     "dev_rows": 2785,
     "holdout_rows": 514,
-    "tuned": true,
-    "best_params": {
-      "model__max_iter": 31,
-      "model__learning_rate": 0.18144473561317878,
-      "model__max_leaf_nodes": 15,
-      "model__min_samples_leaf": 41,
-      "model__l2_regularization": 2.1796250849657333,
-      "model__max_depth": 3,
-      "model__max_features": 0.5511403996419159
-    },
+    "tuned": false,
+    "best_params": {},
     "cv": [
       {
         "metric": "mean_absolute_error",
-        "mean_train": 869.063781753954,
-        "mean_val": 1260.8901027466536,
-        "gap": 391.8263209926996,
-        "holdout": 1234.3004718781783
+        "mean_train": 983.2712152312494,
+        "mean_val": 1272.434926618722,
+        "gap": 289.16371138747274,
+        "holdout": 1174.0038454849932
       },
       {
         "metric": "root_mean_squared_error",
-        "mean_train": 1307.9553951543944,
-        "mean_val": 1984.7397501254513,
-        "gap": 676.7843549710569,
-        "holdout": 2234.9241829053253
+        "mean_train": 1492.0460921151753,
+        "mean_val": 1994.290010190675,
+        "gap": 502.2439180754998,
+        "holdout": 2201.689074620626
       },
       {
         "metric": "r2",
-        "mean_train": 0.5481907085256105,
-        "mean_val": 0.3518741958517686,
-        "gap": 0.19631651267384187,
-        "holdout": 0.4940510735122575
+        "mean_train": 0.41531420363644367,
+        "mean_val": 0.34276433463374084,
+        "gap": 0.07254986900270283,
+        "holdout": 0.5089869172026825
       }
     ],
-    "seconds": 538,
-    "tuning_metric": "neg_mean_absolute_error",
-    "best_cv_objective": -1260.8901027466536
+    "seconds": 4
   }
 }
