@@ -1,0 +1,2 @@
+# Keep the new rows of both sides when two people add runs; `python main.py history` sorts them again.
+results/*_model_comparison.csv merge=union

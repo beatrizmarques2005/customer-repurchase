@@ -78,7 +78,7 @@ Every `train` saves its model and a report with the same name, without touching 
 
 The report holds the algorithm, the parameters really used, the decision threshold, the CV and holdout scores, the commit and the whole `config.yaml`. Names use only letters, digits, `-` and `_`, and an existing name is an error. Only `--final` replaces the main models (it can be combined with `--name`).
 
-`results/<task>_model_comparison.csv` has one row per run, with the same scores as the *Model history* page of the app. Each metric has four columns:
+`results/<task>_model_comparison.csv` has one row per run, oldest first, with the same scores as the *Model history* page of the app. Each metric has four columns:
 
 | Column | Meaning |
 |---|---|

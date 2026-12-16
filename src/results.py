@@ -115,7 +115,8 @@ def add_to_comparison(config: dict, root: Path, task: str, rows: list[dict]) -> 
     ``train`` runs are read again from their reports, the files the app shows, so both always have the same runs
     and scores: deleting a report also removes its row. ``compare`` runs have no report: their rows stay as they
     are in the file, and ``rows`` adds new ones.
-    When ``run_name``, ``model`` and ``stage`` repeat, the report wins. Sorted by the selection metric.
+    When ``run_name``, ``model`` and ``stage`` repeat, the report wins. Oldest run first, so new runs go to the end;
+    rows of the same ``compare`` go from best to worst, and rows without a date (the oldest ones) stay at the top.
     """
     file = path(config, root, "results_dir") / f"{task}_model_comparison.csv"
     metric = config["cv"][task]["selection_metric"]
@@ -129,7 +130,8 @@ def add_to_comparison(config: dict, root: Path, task: str, rows: list[dict]) -> 
     # Older reports have no "seconds", so some cells are empty. With empty cells pandas turns an integer
     # column into float and writes 346 as 346.0; "Int64" is pandas' integer type that allows empty cells.
     table = table.astype({"seconds": "Int64"})
-    table = table.sort_values(metric.removeprefix("neg_"), ascending=metric.startswith("neg_"), kind="stable")
+    table = table.sort_values(["trained_at", metric.removeprefix("neg_")],
+                              ascending=[True, metric.startswith("neg_")], na_position="first")
     file.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(file, index=False)
 
