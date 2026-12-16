@@ -4,11 +4,39 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import crossfilter as xf
 import data_access as da
 from i18n import tr
 from theme import C, section, style
 
 CHART = {"displayModeBar": False}
+
+
+PAGE = "dash"
+MASKS = {
+    "quarter": lambda f, v: f["quarter"].isin(v),
+    "salesperson": lambda f, v: f["salesperson"].isin(v),
+    "payment_type": lambda f, v: f["payment_type"].isin(v),
+    "customer": lambda f, v: f["customer_id"].isin(v),
+}
+SCORED = "dash_scored"
+BIN = 0.05
+
+
+def probability_bin(probability: pd.Series) -> pd.Series:
+    """Left edge of the 5-point bin of each probability, as on the histogram."""
+    return ((probability // BIN).clip(upper=1 / BIN - 1) * BIN).round(2)
+
+
+SCORED_MASKS = {
+    "action": lambda f, v: f["action_id"].isin(v),
+    "probability": lambda f, v: probability_bin(f["probability"]).isin(v),
+}
+
+
+def quarter_label(value) -> str:
+    value = pd.Timestamp(value)
+    return f"Q{value.quarter} {value.year}"
 
 
 def eur(value: float) -> str:
@@ -79,22 +107,26 @@ def _kpis(frame: pd.DataFrame) -> None:
 
 def _over_time(frame: pd.DataFrame) -> None:
     c = C()
+    frame = xf.apply(frame, PAGE, MASKS, exclude="quarter")
     quarterly = frame.groupby("quarter").agg(revenue=("Total a Pagar", "sum"), rate=("repeat_purchase_90d", "mean"),
                                               n=("ID", "size")).reset_index()
     purchases_word = tr("purchases", "compras")
     left, right = st.columns(2)
     with left:
-        fig = go.Figure(go.Bar(x=quarterly["quarter"], y=quarterly["revenue"], marker=dict(color=c["pos"], cornerradius=4),
+        fade = xf.opacity(quarterly["quarter"], PAGE, "quarter")
+        fig = go.Figure(go.Bar(x=quarterly["quarter"], y=quarterly["revenue"],
+                               marker=dict(color=c["pos"], cornerradius=4, opacity=fade),
                                customdata=quarterly["n"],
                                hovertemplate="%{x|Q%q %Y}<br>" + tr("Revenue", "Receita") + " €%{y:,.0f}<br>%{customdata} "
                                              + purchases_word + "<extra></extra>"))
         style(fig, title=tr("Revenue per quarter", "Receita por trimestre"))
         fig.update_yaxes(tickprefix="€", tickformat="~s")
-        st.plotly_chart(fig, theme=None, config=CHART)
+        xf.chart(fig, PAGE, "quarter", [list(quarterly["quarter"])], name="revenue")
     with right:
         average = frame["repeat_purchase_90d"].mean()
         fig = go.Figure(go.Scatter(x=quarterly["quarter"], y=quarterly["rate"], mode="lines+markers",
-                                   line=dict(color=c["pos"], width=2), marker=dict(size=8, line=dict(color=c["bg"], width=2)),
+                                   line=dict(color=c["pos"], width=2),
+                                   marker=dict(size=10, opacity=fade, line=dict(color=c["bg"], width=2)),
                                    customdata=quarterly["n"],
                                    hovertemplate="%{x|Q%q %Y}<br>" + tr("Repeat rate", "Taxa de regresso")
                                                  + " %{y:.0%}<br>%{customdata} " + purchases_word + "<extra></extra>"))
@@ -103,12 +135,12 @@ def _over_time(frame: pd.DataFrame) -> None:
                       annotation_position="bottom right")
         style(fig, title=tr("90-day repeat rate per quarter", "Taxa de regresso a 90 dias por trimestre"))
         fig.update_yaxes(tickformat=".0%", range=[0, 1])
-        fig.update_layout(hovermode="x")
-        st.plotly_chart(fig, theme=None, config=CHART)
+        xf.chart(fig, PAGE, "quarter", [list(quarterly["quarter"])], name="rate")
 
 
 def _rate_bars(frame: pd.DataFrame, column: str, title: str, minimum: int = 20) -> None:
     c = C()
+    frame = xf.apply(frame, PAGE, MASKS, exclude=column)
     table = (frame.groupby(column).agg(rate=("repeat_purchase_90d", "mean"), n=("ID", "size"),
                                        revenue=("Total a Pagar", "sum")).reset_index())
     table = table[table["n"] >= minimum].sort_values("rate")
@@ -116,7 +148,9 @@ def _rate_bars(frame: pd.DataFrame, column: str, title: str, minimum: int = 20) 
         st.caption(tr(f"{title}: not enough purchases in the selection.", f"{title}: compras insuficientes na seleção."))
         return
     labels = table[column].map(lambda v: da.short(v).replace("Maybe Tomorrow ", "").replace("VLOOKUP ", ""))
-    fig = go.Figure(go.Bar(x=table["rate"], y=labels, orientation="h", marker=dict(color=c["pos"], cornerradius=4),
+    fade = xf.opacity(table[column], PAGE, column)
+    fig = go.Figure(go.Bar(x=table["rate"], y=labels, orientation="h",
+                           marker=dict(color=c["pos"], cornerradius=4, opacity=fade),
                            text=[f"{r:.0%}" for r in table["rate"]], textposition="outside", cliponaxis=False,
                            textfont=dict(color=c["ink"], size=11.5), customdata=table[["n", "revenue"]],
                            hovertemplate="<b>%{y}</b><br>" + tr("Repeat rate", "Taxa de regresso") + " %{x:.0%}<br>%{customdata[0]} "
@@ -124,7 +158,7 @@ def _rate_bars(frame: pd.DataFrame, column: str, title: str, minimum: int = 20) 
                                          + " €%{customdata[1]:,.0f}<extra></extra>"))
     style(fig, height=max(240, 34 * len(table) + 70), title=title)
     fig.update_xaxes(tickformat=".0%", range=[0, 1.08])
-    st.plotly_chart(fig, theme=None, config=CHART)
+    xf.chart(fig, PAGE, column, [list(table[column])])
     st.caption(tr(f"Groups with at least {minimum} purchases.", f"Grupos com pelo menos {minimum} compras."))
 
 
@@ -141,12 +175,16 @@ def _customers(frame: pd.DataFrame) -> pd.DataFrame:
     return table.sort_values("revenue", ascending=False)
 
 
-def _customer_map(table: pd.DataFrame) -> None:
+def _customer_map(frame: pd.DataFrame) -> None:
     c = C()
+    table = _customers(xf.apply(frame, PAGE, MASKS, exclude="customer"))
+    if table.empty:
+        return
+    fade = xf.opacity(table["customer_id"], PAGE, "customer")
     fig = go.Figure(go.Scatter(
         x=table["purchases"], y=table["revenue"], mode="markers",
         marker=dict(size=9, color=table["repeat_rate"], colorscale=[[i / 4, s] for i, s in enumerate(c["seq"])],
-                    cmin=0, cmax=1, line=dict(color=c["bg"], width=1.5), opacity=0.9,
+                    cmin=0, cmax=1, line=dict(color=c["bg"], width=1.5), opacity=[0.9 * a for a in fade],
                     colorbar=dict(title=dict(text=tr("Repeat<br>rate", "Taxa de<br>regresso"), font=dict(size=11, color=c["muted"])),
                                   tickformat=".0%", thickness=10, len=0.8, outlinewidth=0, tickfont=dict(color=c["muted"]))),
         customdata=table[["customer_id", "repeat_rate", "status", "region"]],
@@ -159,7 +197,7 @@ def _customer_map(table: pd.DataFrame) -> None:
                      title=dict(text=tr("Purchases in the selection", "Compras na seleção"), font=dict(color=c["muted"], size=11.5)))
     fig.update_yaxes(type="log", tickvals=[10, 100, 1000, 10000, 100000], ticktext=["€10", "€100", "€1k", "€10k", "€100k"],
                      title=dict(text=tr("Revenue", "Receita"), font=dict(color=c["muted"], size=11.5)))
-    st.plotly_chart(fig, theme=None, config=CHART)
+    xf.chart(fig, PAGE, "customer", [list(table["customer_id"])])
     dark = st.session_state.get("dark")
     high, low = (tr("bright", "vivo"), tr("dark", "escuro")) if dark else (tr("dark", "escuro"), tr("light", "claro"))
     st.caption(tr(f"Each dot is a customer. Top-right are the key accounts; {high} orange dots almost always come back "
@@ -169,20 +207,24 @@ def _customer_map(table: pd.DataFrame) -> None:
 
 
 def _history() -> None:
-    frame = _filters(da.train())
+    base = _filters(da.train())
+    xf.chips(PAGE, {"quarter": tr("Quarter", "Trimestre"), "salesperson": tr("Salesperson", "Vendedor"),
+                    "payment_type": tr("Payment type", "Tipo de pagamento"), "customer": tr("Customer", "Cliente")},
+             {"quarter": quarter_label})
+    frame = xf.apply(base, PAGE, MASKS)
     if frame.empty:
         st.warning(tr("No purchases match these filters.", "Nenhuma compra corresponde a estes filtros."))
         return
     _kpis(frame)
-    _over_time(frame)
+    _over_time(base)
     left, right = st.columns(2)
     with left:
-        _rate_bars(frame, "salesperson", tr("Repeat rate by salesperson", "Taxa de regresso por vendedor"))
+        _rate_bars(base, "salesperson", tr("Repeat rate by salesperson", "Taxa de regresso por vendedor"))
     with right:
-        _rate_bars(frame, "payment_type", tr("Repeat rate by payment type", "Taxa de regresso por tipo de pagamento"))
+        _rate_bars(base, "payment_type", tr("Repeat rate by payment type", "Taxa de regresso por tipo de pagamento"))
 
+    _customer_map(base)
     table = _customers(frame)
-    _customer_map(table)
 
     section(tr("Customers", "Clientes"))
     labels = [tr("Active", "Ativo"), tr("Cooling", "A arrefecer"), tr("Lapsed", "Perdido")]
@@ -223,12 +265,26 @@ def _scored() -> None:
         return
     c = C()
     actions = _actions()
-    frame = da.scored_test_actions()
+    every = da.scored_test_actions()
     cut = da.threshold()
+    default_actions = ["priority", "winback"]
 
-    st.caption(tr(f"The {len(frame)} purchases of test.csv, scored by the saved models exactly as `python main.py predict` "
+    def _sync_table(dimension: str, values: list | None = None) -> None:
+        """A clicked action also becomes the action shown in the list below."""
+        if dimension == "action":
+            st.session_state["f_actions"] = list(values) if values else default_actions
+
+    xf.chips(SCORED, {"action": tr("Action", "Ação"), "probability": tr("Return probability", "Probabilidade de voltar")},
+             {"action": lambda a: actions[a][0], "probability": lambda b: f"{b:.0%}–{b + BIN:.0%}"},
+             on_clear=_sync_table)
+    frame = xf.apply(every, SCORED, SCORED_MASKS)
+    if frame.empty:
+        st.warning(tr("No purchases match these filters.", "Nenhuma compra corresponde a estes filtros."))
+        return
+
+    st.caption(tr(f"The {len(every)} purchases of test.csv, scored by the saved models exactly as `python main.py predict` "
                   "does. Each row is a purchase after the training period; the question is what happens in the next 90 days.",
-                  f"As {len(frame)} compras do test.csv, avaliadas pelos modelos guardados tal como em `python main.py predict`. "
+                  f"As {len(every)} compras do test.csv, avaliadas pelos modelos guardados tal como em `python main.py predict`. "
                   "Cada linha é uma compra posterior ao período de treino; a pergunta é o que acontece nos 90 dias seguintes."))
     returning = frame[frame["decision"] == 1]
     tiles = [
@@ -243,34 +299,42 @@ def _scored() -> None:
 
     left, right = st.columns([1.2, 1])
     with left:
+        rows = xf.apply(every, SCORED, SCORED_MASKS, exclude="probability")
+        bins = [round(i * BIN, 2) for i in range(round(1 / BIN))]
+        fade = xf.opacity(bins, SCORED, "probability")
+        ranges = [f"{b:.0%}–{b + BIN:.0%}" for b in bins]
         fig = go.Figure()
-        for name, part, colour in [(tr("Will return", "Vai voltar"), frame[frame["decision"] == 1], c["pos"]),
-                                   (tr("Unlikely to return", "Pouco provável"), frame[frame["decision"] == 0], c["neg"])]:
-            fig.add_trace(go.Histogram(x=part["probability"], name=name, marker=dict(color=colour, line=dict(color=c["bg"], width=2)),
-                                       xbins=dict(start=0, end=1, size=0.05),
-                                       hovertemplate="%{x}<br>%{y} " + tr("purchases", "compras") + "<extra>" + name + "</extra>"))
+        for name, part, colour in [(tr("Will return", "Vai voltar"), rows[rows["decision"] == 1], c["pos"]),
+                                   (tr("Unlikely to return", "Pouco provável"), rows[rows["decision"] == 0], c["neg"])]:
+            counts = probability_bin(part["probability"]).value_counts().reindex(bins, fill_value=0)
+            fig.add_trace(go.Bar(x=[b + BIN / 2 for b in bins], y=counts.to_numpy(), width=BIN, name=name,
+                                 marker=dict(color=colour, opacity=fade, line=dict(color=c["bg"], width=2)),
+                                 customdata=ranges,
+                                 hovertemplate="%{customdata}<br>%{y} " + tr("purchases", "compras") + "<extra>" + name + "</extra>"))
         fig.add_vline(x=cut, line=dict(color=c["ink"], width=1.5, dash="dot"),
                       annotation=dict(text=f"{tr('threshold', 'limiar')} {cut:.0%}", font=dict(size=11, color=c["ink"])),
                       annotation_position="top")
         style(fig, title=tr("Return probability of the open purchases", "Probabilidade de voltar das compras em aberto"))
-        fig.update_layout(barmode="overlay", bargap=0)
+        fig.update_layout(barmode="stack", bargap=0)
         fig.update_xaxes(tickformat=".0%", range=[0, 1])
-        st.plotly_chart(fig, theme=None, config=CHART)
+        xf.chart(fig, SCORED, "probability", [bins, bins])
     with right:
-        counts = frame.groupby("action_id").agg(n=("ID", "size"), spend=("expected_spend", "sum")).reindex(list(actions)).fillna(0)
+        rows = xf.apply(every, SCORED, SCORED_MASKS, exclude="action")
+        counts = rows.groupby("action_id").agg(n=("ID", "size"), spend=("expected_spend", "sum")).reindex(list(actions)).fillna(0)
         fig = go.Figure(go.Bar(x=counts["n"], y=[actions[a][0] for a in counts.index], orientation="h",
-                               marker=dict(color=[c["pos"], c["pos_2"], c["neg"], c["neg_2"]], cornerradius=4),
+                               marker=dict(color=[c["pos"], c["pos_2"], c["neg"], c["neg_2"]], cornerradius=4,
+                                           opacity=xf.opacity(list(counts.index), SCORED, "action")),
                                text=[f"{int(n)}" for n in counts["n"]], textposition="outside", cliponaxis=False,
                                textfont=dict(color=c["ink"]), customdata=counts["spend"],
                                hovertemplate="<b>%{y}</b><br>%{x} " + tr("purchases", "compras") + "<br>"
                                              + tr("Expected spend", "Gasto esperado") + " €%{customdata:,.0f}<extra></extra>"))
         style(fig, title=tr("Recommended actions", "Ações recomendadas"))
         fig.update_yaxes(autorange="reversed")
-        st.plotly_chart(fig, theme=None, config=CHART)
+        xf.chart(fig, SCORED, "action", [list(counts.index)], on_change=lambda values: _sync_table("action", values))
 
     section(tr("Action list", "Lista de ações"))
     chosen = st.segmented_control(tr("Action", "Ação"), list(actions), format_func=lambda a: actions[a][0],
-                                  selection_mode="multi", default=["priority", "winback"], key="f_actions",
+                                  selection_mode="multi", default=default_actions, key="f_actions",
                                   help="\n\n".join(f"**{label}**: {text}" for label, text in actions.values()))
     shown = frame[frame["action_id"].isin(chosen or [])].sort_values(["action_id", "expected_spend", "lifetime"],
                                                                      ascending=[True, False, False])
@@ -341,9 +405,10 @@ def _planner() -> None:
                      "net": contacts * precision * success * value * margin - contacts * cost})
     curve = pd.DataFrame(rows)
     best = curve.loc[curve["net"].idxmax()]
+    st.session_state.setdefault("plan_cut", float(da.threshold()))
     chosen = st.slider(tr("Campaign cut: contact purchases with a return probability below", "Corte da campanha: contactar "
-                          "compras com probabilidade de voltar abaixo de"), 0.05, 0.95, float(da.threshold()), 0.01,
-                       format="%.2f")
+                          "compras com probabilidade de voltar abaixo de"), 0.05, 0.95, step=0.01, format="%.2f",
+                       key="plan_cut", help=tr("Or click a point of the curve.", "Ou clique num ponto da curva."))
     at = curve.iloc[(curve["t"] - chosen).abs().argmin()]
 
     left, right = st.columns([1.3, 1])
@@ -363,7 +428,7 @@ def _planner() -> None:
         fig.update_layout(showlegend=False)
         fig.update_xaxes(tickformat=".0%")
         fig.update_yaxes(tickprefix="€", tickformat="~s")
-        st.plotly_chart(fig, theme=None, config=CHART)
+        xf.click_sets(fig, "plan_curve", "plan_cut", list(curve["t"]))
     with right:
         contacts = int(at["contacts"])
         recovered = contacts * at["precision"] * success
