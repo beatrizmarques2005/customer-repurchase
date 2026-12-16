@@ -23,6 +23,8 @@ def run_client(config: dict, root: Path, input_path: Path | None, fields: list[s
     """
     if input_path and fields:
         raise ValueError("Use either --input or key=value arguments")
+    if not input_path and not fields:
+        raise ValueError("Give a purchase: --input <file.json> or key=value fields (see the README)")
     if input_path:
         purchase = json.loads(input_path.read_text(encoding="utf-8"))
     else:

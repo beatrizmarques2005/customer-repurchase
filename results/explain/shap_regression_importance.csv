@@ -1,29 +1,27 @@
 ,mean_abs_shap
-spend_per_tenure_year,529.8484746426539
-spend_365d,386.9649291794785
-month,151.42280452396454
-avg_line_item_value,136.29931476422652
-prior_total_spend,122.06905386157126
-spend_90d,109.79096961766882
-spend_180d,66.10614391138276
-prior_min_purchase_value,63.59171978416228
-prior_purchase_count,51.69208304935068
-purchase_count_180d,51.32075276571212
-purchase_count_90d,47.0283275200079
-prior_std_purchase_value,43.965319045534166
-prior_max_purchase_value,43.94557086840547
-gap_cv,39.972462036981646
-customer_tenure_days,33.591447503318605
-discount_rate,32.66122999813676
-prior_mean_purchase_value,31.77443631858454
-spend_30d,29.16804974214253
-commercial_region_Region RG24: We Will See Later,20.968113799024696
-purchases_per_tenure_year,17.42921515257907
-recent_vs_historical_ticket,17.33882208177217
-prior_mean_gap_days,16.34096098432943
-gross_margin,14.557157357768432
-custo_ratio,8.051885487906908
-spend_ratio_90_to_365,7.451650451731234
-Total Bruto,7.288329539172548
-Total Imp_,4.143773874115212
-prior_std_gap_days,0.0
+spend_per_tenure_year,526.6241270062784
+spend_365d,342.48942324224225
+month,130.40686208614198
+avg_line_item_value,104.65464263819614
+spend_90d,92.6181159607814
+prior_total_spend,80.68407707958744
+purchase_count_90d,67.23274536726306
+spend_180d,66.54157894431329
+prior_std_purchase_value,37.56888366725108
+commercial_region_Region RG24: We Will See Later,32.92294905493624
+prior_max_purchase_value,30.901427956790066
+gap_cv,29.63634799540373
+prior_min_purchase_value,22.895664561775217
+purchase_count_180d,21.76545836006654
+prior_purchase_count,18.66614733017143
+prior_mean_gap_days,11.406274203758272
+customer_tenure_days,10.300879602028425
+prior_std_gap_days,7.626015494188738
+spend_30d,7.020270183064646
+Total Bruto,5.511237087665316
+gross_margin,5.311225830256239
+prior_mean_purchase_value,2.73087884915011
+purchases_per_tenure_year,1.2057295740322502
+custo_ratio,1.0406526307117383
+spend_ratio_90_to_365,0.0
+recent_vs_historical_ticket,0.0

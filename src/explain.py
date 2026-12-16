@@ -12,11 +12,11 @@ import shap
 from shap.utils._exceptions import ExplainerError
 from sklearn.base import clone
 from sklearn.inspection import permutation_importance
-from src.evaluate import splitter, holdout_split
+from src.evaluate import splitter
 
 from src.data import path, purchases
-from src.features import make_features
 from src.preprocessing import clean_training_rows
+from src.train import task_data
 
 
 def transformed(pipeline, x: pd.DataFrame) -> pd.DataFrame:
@@ -99,52 +99,39 @@ def explain(pipeline, x: pd.DataFrame, title: str, out_dir: Path, row: int, max_
 
 
 def run_explain(config: dict, root: Path, row: int = 0) -> None:
-    """Explain both saved models on the training purchases and write plots and tables to results/explain/."""
+    """Explain both saved models on the development rows of each task and write plots and tables to results/explain/.
+
+    The rows of each task come from ``task_data``, as in ``train``: eligible rows sorted by date, without the
+    holdout. ``row`` is a position among the regression development rows; the same purchase is explained by
+    the classifier, so both local plots describe one customer.
+    """
     spec = config.get("explain", {})
     out_dir = path(config, root, "results_dir") / "explain"
     out_dir.mkdir(parents=True, exist_ok=True)
     frame = clean_training_rows(purchases(config, root, "train"), config)
-    classification_target = config["columns"]["classification_target"]
-    regression_target = config["columns"]["regression_target"]
-    date_col = config["columns"]["date"]
-    frame = frame.sort_values(date_col, kind="stable").reset_index(drop=True)
-    dates = pd.to_datetime(frame[date_col], errors="coerce").reset_index(drop=True)
-    dev_mask, _ = holdout_split(dates, config)
-    dev_frame = frame.loc[dev_mask].copy()
     models = path(config, root, "models_dir")
-    classification_rows = dev_frame
-    regression_rows = dev_frame[dev_frame[classification_target].eq(1)& dev_frame[regression_target].notna()].copy()
-    if not 0 <= row < len(classification_rows):
-        raise IndexError(
-            f"Row {row} is unavailable for classification explanations. "
-            f"Available rows: 0 to {len(classification_rows) - 1}."
-        )
-    if not 0 <= row < len(regression_rows):
-        raise IndexError(
-            f"Row {row} is unavailable for regression explanations. "
-            f"Available rows: 0 to {len(regression_rows) - 1}."
-        )
-    selected_index = regression_rows.index[row]
-    classification_row = dev_frame.index.get_loc(selected_index)
-    regression_row = row
-    print(f"\nSelected purchase information:")
+    data = {}
+    for task in ("classification", "regression"):
+        x, y, dates, dev, _ = task_data(frame, config, task)
+        data[task] = (x[dev], y[dev], dates[dev])
+    regression_x, classification_x = data["regression"][0], data["classification"][0]
+    if not 0 <= row < len(regression_x):
+        raise IndexError(f"Row {row} is unavailable for regression explanations. "
+                         f"Available rows: 0 to {len(regression_x) - 1}.")
+    selected_index = regression_x.index[row]
+    if selected_index not in classification_x.index:
+        raise IndexError(f"Row {row} (purchase {selected_index}) is not a classification development row: "
+                         "choose a smaller --row.")
+    positions = {"classification": classification_x.index.get_loc(selected_index), "regression": row}
+    print("\nSelected purchase information:")
     print(f"Original index: {selected_index}")
-    print(f"Purchase date: {dev_frame.loc[selected_index, date_col]}")
-    print(f"Classification position: {classification_row}")
-    print(f"Regression position: {regression_row}\n")
-    tasks = [
-        ("classification", "classifier.joblib", dev_frame,
-         classification_target, classification_row),
-        ("regression", "regressor.joblib", regression_rows,
-         regression_target, regression_row)
-    ]
-    for task, file, rows, target, local_row in tasks:
+    print(f"Purchase date: {data['regression'][2].loc[selected_index]}")
+    print(f"Classification position: {positions['classification']}")
+    print(f"Regression position: {positions['regression']}\n")
+    for task, file in (("classification", "classifier.joblib"), ("regression", "regressor.joblib")):
         pipeline = joblib.load(models / file)
-        x = make_features(rows, config)
-        y = rows[target]
-        task_dates = pd.to_datetime(
-            rows[date_col], errors="coerce"
-        ).reset_index(drop=True)
+        x, y, task_dates = data[task]
+        local_row = positions[task]
         permutation = permutation_importances(
             pipeline, x, y, task_dates, config, task
         )
