@@ -1,27 +1,27 @@
 ,mean_abs_shap
-spend_per_tenure_year,526.6241270062784
-spend_365d,342.48942324224225
-month,130.40686208614198
-avg_line_item_value,104.65464263819614
-spend_90d,92.6181159607814
-prior_total_spend,80.68407707958744
-purchase_count_90d,67.23274536726306
-spend_180d,66.54157894431329
-prior_std_purchase_value,37.56888366725108
-commercial_region_Region RG24: We Will See Later,32.92294905493624
-prior_max_purchase_value,30.901427956790066
-gap_cv,29.63634799540373
-prior_min_purchase_value,22.895664561775217
-purchase_count_180d,21.76545836006654
-prior_purchase_count,18.66614733017143
-prior_mean_gap_days,11.406274203758272
-customer_tenure_days,10.300879602028425
-prior_std_gap_days,7.626015494188738
-spend_30d,7.020270183064646
-Total Bruto,5.511237087665316
-gross_margin,5.311225830256239
-prior_mean_purchase_value,2.73087884915011
-purchases_per_tenure_year,1.2057295740322502
-custo_ratio,1.0406526307117383
+spend_per_tenure_year,535.5089168635142
+spend_365d,350.22091174797436
+month,154.50842045409718
+prior_total_spend,136.17439848538461
+avg_line_item_value,128.95797052175394
+purchase_count_90d,117.80469597358753
+spend_90d,100.24058426731135
+purchase_count_180d,71.56029976082385
+prior_std_purchase_value,50.02834523319313
+prior_min_purchase_value,45.098529331914975
+prior_max_purchase_value,43.25306380672218
+commercial_region_Region RG24: We Will See Later,42.38223447577122
+spend_180d,38.72146901974755
+spend_30d,24.42729284660368
+gap_cv,21.4450999952023
+gross_margin,11.582611262103367
+prior_mean_purchase_value,8.955860039256654
+prior_purchase_count,7.4212703167408876
+recent_vs_historical_ticket,3.7126884503462083
+prior_mean_gap_days,0.0
+Total Bruto,0.0
+prior_std_gap_days,0.0
 spend_ratio_90_to_365,0.0
-recent_vs_historical_ticket,0.0
+custo_ratio,0.0
+customer_tenure_days,0.0
+purchases_per_tenure_year,0.0

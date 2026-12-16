@@ -1,20 +1,152 @@
 ,mean_abs_shap
-purchase_count_365d,0.07879719790951385
-purchases_per_tenure_year,0.04037658168046965
-prior_mean_gap_days,0.016778030921001594
-spend_365d,0.016228200713955632
-spend_per_tenure_year,0.014346675991250769
-custo_ratio,0.012247943452653726
-purchase_count_90d,0.011521739975738913
-discount_rate,0.007303971000581945
-Total Desc_ Linha,0.005051426507175008
-spend_90d,0.00400011235085267
-total_discount,0.003464567982150648
-gap_zscore,0.001686766553193409
-gap_cv,0.0016187383176040156
-days_since_previous_purchase,0.0012582490135386387
-Total Imp_,0.0011529940299742083
-avg_line_item_value,0.0008951039108449925
-prior_max_purchase_value,0.00032492794713396785
-Total Bruto,0.0
+purchase_count_365d,0.06737863313450235
+customer_repeat_rate,0.05448274331465611
+spend_per_tenure_year,0.020361926561793663
+purchases_per_tenure_year,0.017824974017457806
+spend_365d,0.013441562699645441
+custo_ratio,0.012729486297812316
+month,0.010184584309219761
+discount_rate,0.010128939727080807
+purchase_count_90d,0.009477851024889919
+Total Desc_ Linha,0.0060877068776897395
+customer_since_year,0.004735490552173102
+commercial_region_Region RG17: We Will See Later,0.00458919302901969
+gap_cv,0.004200449201899671
+spend_90d,0.0038869181592352652
+Total Imp_,0.003552710965738272
+avg_line_item_value,0.0033596931211114594
+prior_total_spend,0.003250307986371403
+total_discount,0.0031638599045968677
+gross_margin,0.002888046480578996
+freq_ratio_90_to_365,0.0025848104982229107
+gap_zscore,0.0022258709377978073
+island_was_missing,0.002170794583877411
+day_of_week,0.002143778029812281
+prior_std_gap_days,0.0020738020762193932
+spend_180d,0.0018939488603772747
+prior_std_purchase_value,0.0016920038736199584
+days_since_previous_purchase,0.0014580994924695263
+prior_min_purchase_value,0.0013065764631698658
+gap_ratio_to_mean,0.0012750663229062812
+salesperson_VLOOKUP Master 4,0.0012362922247370815
+purchase_count_180d,0.00117431436530005
+prior_max_purchase_value,0.0011031229150934413
+Custo,0.001032685310427849
+spend_30d,0.0008989962945927029
+customer_tenure_days,0.000805197764638361
+document_series_Ctrl Z Series 2,0.0007998379583250818
+salesperson_VLOOKUP Master 2,0.0007919756693857814
+N_ Detalhes,0.0007364276166783224
+document_series_Ctrl Z Series 3,0.0007203230257891493
+salesperson_VLOOKUP Master 1,0.0005698144970422279
+prior_mean_gap_days,0.0005324589887392691
+is_2015_cohort,0.00035253154215394235
+Total Bruto,0.00027295621709094183
+spend_ratio_90_to_365,0.00024083241369966512
+island_Island IS1: The Pivot Archipelago,0.00016958923799468466
+prior_mean_purchase_value,0.0001514780769425367
+transport_method_Maybe Tomorrow Delivery 72,0.00014689681276198118
+expected_purchases_in_90d,7.857576568821463e-05
+transport_method_Maybe Tomorrow Delivery 73,4.5117907675308553e-05
+purchase_count_30d,0.0
+Total Desc_ Global,0.0
+Total Portes,0.0
+invoice_count_current_purchase,0.0
+prior_purchase_count,0.0
+has_shipping_fee,0.0
+prior_mean_gap_days_was_missing,0.0
+prior_std_purchase_value_was_missing,0.0
+prior_mean_purchase_value_was_missing,0.0
+days_since_previous_purchase_was_missing,0.0
+payment_type_Maybe Tomorrow Payment 7,0.0
+payment_type_Maybe Tomorrow Payment 10,0.0
+payment_type_Maybe Tomorrow Payment 12,0.0
+payment_type_Maybe Tomorrow Payment 2,0.0
+payment_type_infrequent_sklearn,0.0
+payment_type_Maybe Tomorrow Payment 9,0.0
+payment_type_Maybe Tomorrow Payment 8,0.0
+salesperson_VLOOKUP Master 3,0.0
+salesperson_VLOOKUP Master 6,0.0
+salesperson_VLOOKUP Master 7,0.0
+salesperson_VLOOKUP Master 9,0.0
+salesperson_infrequent_sklearn,0.0
+commercial_zone_Decorative Dashboard Zone 2,0.0
+commercial_zone_Decorative Dashboard Zone 3,0.0
+commercial_zone_Decorative Dashboard Zone 4,0.0
+commercial_zone_infrequent_sklearn,0.0
+transport_method_Maybe Tomorrow Delivery 10,0.0
+transport_method_Maybe Tomorrow Delivery 11,0.0
+transport_method_Maybe Tomorrow Delivery 17,0.0
+transport_method_Maybe Tomorrow Delivery 18,0.0
+transport_method_Maybe Tomorrow Delivery 22,0.0
+transport_method_Maybe Tomorrow Delivery 25,0.0
 is_frequent_90d_buyer,0.0
+prior_std_gap_days_was_missing,0.0
+is_multi_invoice,0.0
+recent_vs_historical_ticket,0.0
+is_first_purchase,0.0
+freq_ratio_30_to_90,0.0
+transport_method_Maybe Tomorrow Delivery 38,0.0
+transport_method_Maybe Tomorrow Delivery 37,0.0
+transport_method_Maybe Tomorrow Delivery 36,0.0
+transport_method_Maybe Tomorrow Delivery 35,0.0
+transport_method_Maybe Tomorrow Delivery 33,0.0
+transport_method_Maybe Tomorrow Delivery 32,0.0
+transport_method_Maybe Tomorrow Delivery 39,0.0
+transport_method_Maybe Tomorrow Delivery 40,0.0
+transport_method_Maybe Tomorrow Delivery 47,0.0
+transport_method_Maybe Tomorrow Delivery 49,0.0
+transport_method_Maybe Tomorrow Delivery 51,0.0
+transport_method_Maybe Tomorrow Delivery 53,0.0
+transport_method_Maybe Tomorrow Delivery 43,0.0
+transport_method_Maybe Tomorrow Delivery 44,0.0
+transport_method_Maybe Tomorrow Delivery 41,0.0
+transport_method_Maybe Tomorrow Delivery 42,0.0
+transport_method_Maybe Tomorrow Delivery 62,0.0
+transport_method_Maybe Tomorrow Delivery 61,0.0
+transport_method_Maybe Tomorrow Delivery 66,0.0
+transport_method_Maybe Tomorrow Delivery 68,0.0
+transport_method_Maybe Tomorrow Delivery 7,0.0
+transport_method_Maybe Tomorrow Delivery 69,0.0
+transport_method_Maybe Tomorrow Delivery 71,0.0
+transport_method_Maybe Tomorrow Delivery 74,0.0
+transport_method_Maybe Tomorrow Delivery 75,0.0
+transport_method_Maybe Tomorrow Delivery 77,0.0
+transport_method_Maybe Tomorrow Delivery 78,0.0
+transport_method_Maybe Tomorrow Delivery 80,0.0
+transport_method_Maybe Tomorrow Delivery 56,0.0
+transport_method_Maybe Tomorrow Delivery 59,0.0
+transport_method_Maybe Tomorrow Delivery 45,0.0
+transport_method_Maybe Tomorrow Delivery 46,0.0
+document_series_Ctrl Z Series 1,0.0
+warehouse_Final Excel Warehouse 3,0.0
+warehouse_Final Excel Warehouse 1,0.0
+transport_method_infrequent_sklearn,0.0
+commercial_region_Region RG18: We Will See Later,0.0
+commercial_region_Region RG19: We Will See Later,0.0
+commercial_region_Region RG20: We Will See Later,0.0
+commercial_region_Region RG12: We Will See Later,0.0
+commercial_region_Region RG23: We Will See Later,0.0
+commercial_region_Region RG24: We Will See Later,0.0
+commercial_region_Region RG25: We Will See Later,0.0
+commercial_region_Region RG27: We Will See Later,0.0
+commercial_region_Region RG28: We Will See Later,0.0
+commercial_region_Region RG29: We Will See Later,0.0
+commercial_region_Region RG31: We Will See Later,0.0
+commercial_region_Region RG21: We Will See Later,0.0
+commercial_region_Region RG32: We Will See Later,0.0
+commercial_region_Region RG33: We Will See Later,0.0
+commercial_region_Region RG36: We Will See Later,0.0
+commercial_region_Region RG34: We Will See Later,0.0
+commercial_region_Region RG9: We Will See Later,0.0
+commercial_region_infrequent_sklearn,0.0
+island_Island IS10: The Pivot Archipelago,0.0
+island_Island IS2: The Pivot Archipelago,0.0
+island_Island IS3: The Pivot Archipelago,0.0
+island_Island IS4: The Pivot Archipelago,0.0
+island_Island IS5: The Pivot Archipelago,0.0
+island_Island IS6: The Pivot Archipelago,0.0
+island_Island IS7: The Pivot Archipelago,0.0
+island_Island IS8: The Pivot Archipelago,0.0
+island_Island IS9: The Pivot Archipelago,0.0
+island_Mainland,0.0
