@@ -5,9 +5,11 @@ import pandas as pd
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.model_selection import KFold, StratifiedKFold
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import (FunctionTransformer, OneHotEncoder, OrdinalEncoder, RobustScaler,
                                    StandardScaler, TargetEncoder)
+from sklearn.utils.multiclass import type_of_target
 
 from src.cleaning import clean
 from src.features import feature_columns
@@ -253,6 +255,26 @@ def _scaler(name: str) -> StandardScaler | RobustScaler | None:
     return None if scalers[name] is None else scalers[name]()
 
 
+class SeededFolds:
+    """Five shuffled folds with a fixed seed, for the target encoder's internal cross-fitting.
+
+    Stratified for a class target and plain for a continuous one, as ``TargetEncoder(random_state=seed)`` did
+    before that argument was deprecated in scikit-learn 1.9. The same encoder serves both tasks, so the kind of
+    folds is chosen from ``y`` when it is fitted.
+    """
+
+    def __init__(self, seed: int | None = None, n_splits: int = 5) -> None:
+        self.seed = seed
+        self.n_splits = n_splits
+
+    def get_n_splits(self, X=None, y=None, groups=None) -> int:
+        return self.n_splits
+
+    def split(self, X, y, groups=None):
+        folds = StratifiedKFold if type_of_target(y) in ("binary", "multiclass") else KFold
+        return folds(n_splits=self.n_splits, shuffle=True, random_state=self.seed).split(X, y)
+
+
 def _encoder(options: dict, seed: int | None = None) -> OneHotEncoder | OrdinalEncoder | TargetEncoder:
     """The ``preprocessing.encoder``; unseen categories never raise. ``seed`` fixes the target encoder's folds."""
     name = options["encoder"]
@@ -262,7 +284,7 @@ def _encoder(options: dict, seed: int | None = None) -> OneHotEncoder | OrdinalE
     if name == "ordinal":
         return OrdinalEncoder(handle_unknown="use_encoded_value", unknown_value=-1)
     if name == "target":
-        return TargetEncoder(target_type="auto", random_state=seed)
+        return TargetEncoder(target_type="auto", cv=SeededFolds(seed))
     raise ValueError("preprocessing.encoder must be onehot, ordinal or target")
 
 

@@ -347,4 +347,4 @@ client:
   history_amount_column: Total a Pagar
 
 explain:
-  max_rows: 500
+  max_rows: 500   # development rows explained by SHAP; 100 of them are its background (SHAP's default max_samples)
